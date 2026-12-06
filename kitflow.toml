@@ -1,0 +1,188 @@
+schema = 1
+migrated_box_version = 1
+box_version = 11
+
+[selection]
+components = ["swift", "swiftlint", "rumdl", "swift-tests", "env-example", "agents"]
+excluded = []
+
+[state]
+seeded_mise_keys = [["env", "PROJECT_SWIFT_DIRECTORY"], ["env", "SWIFT_BACKEND"], ["env", "XCODE_DESTINATION"], ["env", "XCODE_PROJECT"], ["env", "XCODE_SCHEME"], ["env", "_", "file"], ["settings", "task", "quiet"], ["settings", "task", "run_auto_install"], ["vars", "swift_backend"], ["vars", "swift_directory"], ["vars", "xcode_destination"], ["vars", "xcode_project"], ["vars", "xcode_scheme"]]
+
+[state.artifacts.readme]
+path = "README.md"
+kind = "file"
+key = ""
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+once = true
+
+[state.artifacts.project]
+path = "PROJECT.md"
+kind = "file"
+key = ""
+sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+once = true
+
+[state.artifacts.gitignore]
+path = ".gitignore"
+kind = "block"
+key = ""
+sha256 = "9483a40ad692667a938e9c1ec152c16d94747391201d1691dd1ec162952fb523"
+once = false
+
+[state.artifacts.env-example]
+path = ".env.example"
+kind = "file"
+key = ""
+sha256 = "d44da00810553a24c62a606df2e1315efa7524b5a7a31060bcc99cc5e4cd02c4"
+once = false
+
+[state.artifacts.swiftlint]
+path = ".swiftlint.yml"
+kind = "file"
+key = ""
+sha256 = "6764ee662727e424439f5c00f5312ca5b3bae6dd24049572e578bd14f0977107"
+once = false
+
+[state.artifacts.swift-format]
+path = ".swift-format"
+kind = "file"
+key = ""
+sha256 = "d7e970944173a3f7d521acd28d0c09efeaadc2cc9ae08b37b48c30b43c51749f"
+once = false
+
+[state.artifacts.rumdl]
+path = "rumdl.toml"
+kind = "file"
+key = ""
+sha256 = "888f8bdfdf27050d9bfe2a47051708241b890406eda949eebdbda64b9c193c33"
+once = false
+
+[state.artifacts.agents]
+path = "AGENTS.md"
+kind = "file"
+key = ""
+sha256 = "e9308b50035fe9733fe3d5a63c2cfac5df1ffb38731a4e18d3a90cbbfc41a87b"
+once = false
+
+[state.artifacts.standards]
+path = "STANDARDS.md"
+kind = "file"
+key = ""
+sha256 = "3d48c5a1a5ac072836259a6deee59dcbe2fea667daaae91cf430c717f4af3bfc"
+once = false
+
+[state.artifacts.tools]
+path = "TOOLS.md"
+kind = "file"
+key = ""
+sha256 = "f8d4405667e0dda149ff3c4b36d764a0d963eef33d008b2cd62156407e164a04"
+once = false
+
+[state.artifacts."defaults.base"]
+path = "mise.toml"
+kind = "defaults"
+key = ""
+sha256 = "e946f35079fa51475f0281e8a576732db2082e566d23ea941198e865345f19e1"
+once = true
+
+[state.artifacts."defaults.swift"]
+path = "mise.toml"
+kind = "defaults"
+key = ""
+sha256 = "86c10eb02a2bb045d27136208604efd08e28742ad6ce8fd8a9a599728db966a0"
+once = true
+
+[state.artifacts."task.help"]
+path = "mise.toml"
+kind = "task"
+key = "help"
+sha256 = "5a976415c57aa16ecef2ca94edfaebdb201a17d2c0a86f439a735bf7f112ecc8"
+once = false
+
+[state.artifacts."task.env:local"]
+path = "mise.toml"
+kind = "task"
+key = "env:local"
+sha256 = "bb3be6a1ff16beca762a86612a74a11adb3dd66e084c7b791cdc776c2b97a7e7"
+once = false
+
+[state.artifacts."task.check"]
+path = "mise.toml"
+kind = "task"
+key = "check"
+sha256 = "e67f2ff50bd1b27dc64ff88161e89f3677a8bc64a8e2a66caae172fd1a1ce980"
+once = false
+
+[state.artifacts."task.verify"]
+path = "mise.toml"
+kind = "task"
+key = "verify"
+sha256 = "f08e1f82cadea6080381bde71846793ee4aa644d31d0ee70865646317873362b"
+once = false
+
+[state.artifacts."task.lint"]
+path = "mise.toml"
+kind = "task"
+key = "lint"
+sha256 = "f4c628fe7d16617cc6d5572af6f1fa85dfc0a61ee08f9ab6ad212cbbf273926b"
+once = false
+
+[state.artifacts."task.lint-fix"]
+path = "mise.toml"
+kind = "task"
+key = "lint-fix"
+sha256 = "41b2e869e04743dc0cecd9c065680fa6353d1822eae4e673331561301ea8eb95"
+once = false
+
+[state.artifacts."task.format"]
+path = "mise.toml"
+kind = "task"
+key = "format"
+sha256 = "48a8ba5cca8dd2d8f7f4b4aa09450709ac77e13e2527102c25bfb946603cea90"
+once = false
+
+[state.artifacts."task.format-check"]
+path = "mise.toml"
+kind = "task"
+key = "format-check"
+sha256 = "efeb7e80177a9fdf3eb4ecdf9d72d2d77f3ac98ceb4c7849247377350760f7a4"
+once = false
+
+[state.artifacts."task.typecheck"]
+path = "mise.toml"
+kind = "task"
+key = "typecheck"
+sha256 = "0c6298dad653096b393afc65828ff7e86f8233eecf3977ab86adceb5a6fcb715"
+once = false
+
+[state.artifacts."task.test"]
+path = "mise.toml"
+kind = "task"
+key = "test"
+sha256 = "f8d2793d510ab61e2a335b34b8d20b14cfa97669fe6549a2cb5f96ca9d33300c"
+once = false
+
+[state.artifacts."task.build"]
+path = "mise.toml"
+kind = "task"
+key = "build"
+sha256 = "a986a55132a92c48a15ba3f05b7909392ae082597413d730f9c6ac8c2258f3d2"
+once = false
+
+[state.artifacts."task.build-release"]
+path = "mise.toml"
+kind = "task"
+key = "build-release"
+sha256 = "8c6942f8b11226e040f9a445dbcecf25890f801cd496077f8d059cf8dc74045a"
+once = false
+
+[state.artifacts."task._swift"]
+path = "mise.toml"
+kind = "task"
+key = "_swift"
+sha256 = "131a8663997640883bc547830ecc4134840d2aa71b029c0379135c6fc4215200"
+once = false
+
+[source]
+kind = "user-box"
