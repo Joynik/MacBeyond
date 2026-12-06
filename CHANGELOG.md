@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 — 2026-12-06
+
 ### Fixed
 
 - Restore blue Settings sidebar icons and check folder access at startup.
@@ -16,14 +18,27 @@
 
 ### Changed
 
+- Make Quick Actions more compact, show command icons, and separate applications from windows.
+- Reorder Quick Actions groups and commands in Settings. Theme and audio commands now show what the
+  next click will do.
 - Store app settings in `~/.config/macbeyond/config.toml` and migrate existing preferences.
 - Use a compact settings toolbar with sidebar and navigation controls.
 - Keep a single Accessibility request button.
-- Provide Quick Actions, Settings, About, and Quit in the menu bar menu.
+- Show Quick Actions directly in the menu bar menu, with Settings, About, and Quit under ⋯.
 
 ### Added
 
-- Show a guide to the active app’s menu shortcuts while holding a configurable key.
+- Toggle Grayscale Mode and Night Shift from Quick Actions.
+- Open Activity Monitor from Quick Actions and assign optional hotkeys to Quick Actions and Finder
+  commands.
+- Add Ukrainian localization for the app and Finder extension.
+- Add configurable menu bar actions for system settings, cleaning, disks, notifications,
+  applications, and windows.
+- Show on-screen instructions for leaving keyboard or display cleaning with five Command presses.
+- Add Finder actions to copy names and SHA-256, cut and paste, move, copy, and create symbolic
+  links.
+- Let the shortcut guide close on key release or when focus moves elsewhere.
+- Show a compact guide to the active app’s menu shortcuts from Quick Actions or a configurable key.
 - Add global keyboard layout switching with configurable shortcuts and press types.
 - Copy absolute paths, select Terminal for macOS, and arrange or hide Finder menu commands.
 - Open Finder folders and files in the preferred terminal: Warp, Rex, or cmux.
