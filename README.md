@@ -34,3 +34,20 @@ starts empty with the selected extension.
 
 **Permissions** shows the Finder extension and Accessibility status and opens the relevant System
 Settings pages.
+
+## GitHub releases and Homebrew
+
+Pushing a stable version tag such as `0.2.0` runs the release workflow on Apple Silicon. GitHub
+Actions tests the project, signs the app and Finder extension ad hoc, and publishes the ZIP with
+`SHA256SUMS`. This build uses no Apple Developer account or notarization. After publication, the
+workflow opens or reuses a pull request in `Joynik/homebrew-tap` and requests automatic squash
+merging under the tap's branch rules. It creates `Casks/macbeyond.rb` on the first release and
+updates its version and checksum thereafter.
+
+Set the `HOMEBREW_TAP_TOKEN` repository secret before pushing the first release tag. Use a
+fine-grained token for `Joynik/homebrew-tap` with Contents and Pull requests read/write.
+
+macOS may require granting permissions again after upgrading an ad hoc-signed build.
+
+After the first cask PR merges, install with `brew install --cask joynik/tap/macbeyond`. The cask
+removes the quarantine attribute from the installed MacBeyond app bundle.

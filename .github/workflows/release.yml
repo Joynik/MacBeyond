@@ -1,0 +1,64 @@
+name: Release MacBeyond
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate release version and test
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
+          [[ "$(uname -m)" == arm64 ]]
+          xcodebuild -version
+          xcodebuild -quiet -project MacBeyond.xcodeproj -scheme MacBeyond \
+            -destination 'platform=macOS,arch=arm64' CODE_SIGNING_ALLOWED=NO test
+      - name: Build and package with ad hoc signing
+        run: bash .github/scripts/package-release.sh
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view "$VERSION" --json isDraft --jq '.isDraft' > "$RUNNER_TEMP/release-state"; then
+            if [[ "$(cat "$RUNNER_TEMP/release-state")" != true ]]; then
+              echo "Release $VERSION is already published."
+              exit 0
+            fi
+          else
+            gh release create "$VERSION" --verify-tag --draft --title "MacBeyond $VERSION" --generate-notes
+          fi
+          gh release upload "$VERSION" \
+            "dist/MacBeyond-$VERSION-macos-arm64.zip" dist/SHA256SUMS --clobber
+          gh release edit "$VERSION" --draft=false
+
+  update-tap:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: macbeyond-homebrew-tap
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update the Homebrew cask
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: bash .github/scripts/update-tap.sh
