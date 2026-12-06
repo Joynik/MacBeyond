@@ -5,10 +5,9 @@ struct MenuShortcut: Sendable {
     let title: String
     let path: [String]
     let key: String
-    let modifiers: [GuideModifier]
+    let symbols: String
     let enabled: Bool
 
-    var symbols: String { modifiers.map(\.symbol).joined() }
 }
 
 struct MenuShortcutGroup: Sendable {
@@ -25,9 +24,10 @@ enum MenuShortcuts {
         else { return [] }
         let menu = Unmanaged<AXUIElement>.fromOpaque(Unmanaged.passUnretained(value).toOpaque())
             .takeUnretainedValue()
-        return children(menu).compactMap { item in
+        return children(menu).enumerated().compactMap { index, item in
             guard !Task.isCancelled, let title = attribute(item, kAXTitleAttribute) as? String
             else { return nil }
+            guard index != 0 || title != "Apple" else { return nil }
             let shortcuts = collect(item, path: [], depth: 0)
             return shortcuts.isEmpty ? nil : MenuShortcutGroup(title: title, shortcuts: shortcuts)
         }
@@ -44,7 +44,7 @@ enum MenuShortcuts {
             let enabled = attribute(item, kAXEnabledAttribute) as? Bool ?? true
             return [
                 MenuShortcut(
-                    title: title, path: path, key: key, modifiers: decode(modifiers),
+                    title: title, path: path, key: key, symbols: decode(modifiers),
                     enabled: enabled)
             ]
         }
@@ -53,12 +53,14 @@ enum MenuShortcuts {
         return children(item).flatMap { collect($0, path: nextPath, depth: depth + 1) }
     }
 
-    private static func decode(_ flags: Int) -> [GuideModifier] {
+    private static func decode(_ flags: Int) -> String {
         let flagsByModifier: [(Int, GuideModifier)] =
             [(1 << 2, .control), (1 << 1, .option)] + [(1 << 0, .shift)]
         var result = flagsByModifier.filter { flags & $0.0 != 0 }.map(\.1)
         if flags & (1 << 3) == 0 { result.append(.command) }
-        return result
+        // Accessibility uses bit 4 for the Globe modifier in system window shortcuts.
+        let globe = flags & (1 << 4) != 0 ? "🌐︎" : ""
+        return result.map(\.symbol).joined() + globe
     }
 
     private static func keyEquivalent(_ item: AXUIElement) -> String? {
@@ -74,7 +76,7 @@ enum MenuShortcuts {
 
     private static func isPrintable(_ character: String) -> Bool {
         guard let value = character.unicodeScalars.first?.value else { return false }
-        return value >= 32 && value != 127 && !(0xF700...0xF8FF).contains(value)
+        return value >= 32 && value != 127 && value != 0xFFFF && !(0xF700...0xF8FF).contains(value)
     }
 
     private static func specialKey(_ code: Int) -> String? {

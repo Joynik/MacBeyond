@@ -12,6 +12,8 @@ struct PresetDrag: Transferable {
 }
 
 struct PresetInsertion: ViewModifier {
+    var contentType = PresetDrag.contentType
+    var acceptsDrop: () -> Bool = { true }
     let insert: (String, Edge) -> Void
     @State private var height: CGFloat = 0
     @State private var edge: Edge?
@@ -30,9 +32,10 @@ struct PresetInsertion: ViewModifier {
                 }
             }
             .onDrop(
-                of: [PresetDrag.contentType],
+                of: [contentType],
                 delegate: InsertionDrop(
-                    height: height, edge: $edge, insert: insert
+                    height: height, edge: $edge, contentType: contentType,
+                    acceptsDrop: acceptsDrop, insert: insert
                 )
             )
     }
@@ -41,7 +44,11 @@ struct PresetInsertion: ViewModifier {
 private struct InsertionDrop: DropDelegate {
     let height: CGFloat
     @Binding var edge: Edge?
+    let contentType: UTType
+    let acceptsDrop: () -> Bool
     let insert: (String, Edge) -> Void
+
+    func validateDrop(info: DropInfo) -> Bool { acceptsDrop() }
 
     func dropEntered(info: DropInfo) {
         edge = insertionEdge(for: info)
@@ -59,10 +66,10 @@ private struct InsertionDrop: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         let destination = insertionEdge(for: info)
         edge = nil
-        guard let provider = info.itemProviders(for: [PresetDrag.contentType]).first else {
+        guard let provider = info.itemProviders(for: [contentType]).first else {
             return false
         }
-        let typeID = PresetDrag.contentType.identifier
+        let typeID = contentType.identifier
         _ = provider.loadDataRepresentation(forTypeIdentifier: typeID) { data, _ in
             guard let data, let id = String(data: data, encoding: .utf8) else { return }
             DispatchQueue.main.async { insert(id, destination) }

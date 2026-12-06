@@ -4,6 +4,7 @@ struct FinderRequest: Codable {
     var presetID: String?
     var terminal: FinderTerminal?
     var copyPath: Bool?
+    var itemCommand: FinderItemCommand?
     let folder: URL
 
     static let directory = Preferences.supportDirectory.appending(

@@ -7,17 +7,21 @@ struct MacBeyondApp: App {
     @State private var language = Preferences.load().language ?? .system
     var body: some Scene {
         MenuBarExtra {
-            SettingsMenu()
-                .environment(\.locale, language.locale)
-            Divider()
-            Button(language.text("Quit MacBeyond")) { NSApp.terminate(nil) }
+            Group {
+                SettingsMenu()
+                QuickActionsMenu(
+                    actions: finderActions.quickActions, keyboard: finderActions.keyboard,
+                    language: language)
+            }
+            .environment(\.locale, language.locale)
         } label: {
             Image("MacBeyondGlyph").renderingMode(.template).accessibilityLabel("MacBeyond")
         }
         Settings {
             SettingsView(
                 language: $language, folderAccess: finderActions.folderAccess,
-                keyboard: finderActions.keyboard
+                keyboard: finderActions.keyboard, quickActions: finderActions.quickActions,
+                hotkeys: finderActions.hotkeys
             )
             .environment(\.locale, language.locale)
         }
@@ -25,13 +29,15 @@ struct MacBeyondApp: App {
 }
 
 private enum SettingsSection: CaseIterable {
-    case general, finder, keyboard, permissions
+    case general, finder, keyboard, quickActions, hotkeys, permissions
 
     var title: String {
         switch self {
         case .general: "General"
         case .finder: "Finder"
         case .keyboard: "Keyboard"
+        case .quickActions: "Quick Actions"
+        case .hotkeys: "Hotkeys"
         case .permissions: "Permissions"
         }
     }
@@ -41,6 +47,8 @@ private enum SettingsSection: CaseIterable {
         case .general: "gearshape"
         case .finder: "folder"
         case .keyboard: "keyboard"
+        case .quickActions: "bolt"
+        case .hotkeys: "command"
         case .permissions: "lock.shield"
         }
     }
@@ -54,9 +62,13 @@ private enum SettingsSection: CaseIterable {
             ["Create Menu", "Presets", "Add Preset…", "Extension", "Icon", "Finder Extension"]
                 + ["Open in Terminal", "Default Terminal", "Warp", "Rex", "cmux"]
                 + ["Terminal (macOS)", "Copy Path", "Finder Menu Order"]
+                + FinderMenuAction.allCases.map(\.title)
         case .keyboard:
             ["Switch Keyboard Layouts", "Shortcut", "Input Sources", "Fn / Globe"]
                 + ["Shortcut Guide", "Keyboard Shortcuts", "Activation Key"]
+        case .quickActions:
+            QuickAction.groups.flatMap { [$0.0] + $0.1.map(\.rawValue) }
+        case .hotkeys: HotkeyCommand.all.map(\.title)
         case .permissions:
             ["Finder Extension", "Accessibility", "Files and Folders", "finder.rename.help"]
         }
@@ -72,19 +84,23 @@ private enum SettingsSection: CaseIterable {
 
 private struct SettingsMenu: View {
     @Environment(\.openSettings) private var openSettings
+
     var body: some View {
-        Button("Settings…") {
-            NSApp.setActivationPolicy(.regular)
-            NSApp.activate()
-            openSettings()
-            DispatchQueue.main.async { SettingsWindowObserver.reveal() }
-        }
-        Menu("Quick Actions") {
-            Text("No Quick Actions Yet")
-        }
-        Button("About MacBeyond") {
-            NSApp.orderFrontStandardAboutPanel(nil)
-            NSApp.activate()
+        Menu {
+            Button("Settings…") {
+                NSApp.setActivationPolicy(.regular)
+                NSApp.activate()
+                openSettings()
+                DispatchQueue.main.async { SettingsWindowObserver.reveal() }
+            }
+            Button("About MacBeyond") {
+                NSApp.orderFrontStandardAboutPanel(nil)
+                NSApp.activate()
+            }
+            Button("Quit") { NSApp.terminate(nil) }
+        } label: {
+            Text(verbatim: "⋯")
+                .accessibilityLabel("App Menu")
         }
     }
 }
@@ -111,6 +127,8 @@ private struct SettingsView: View {
     @Binding var language: AppLanguage
     let folderAccess: FolderAccess
     let keyboard: KeyboardSwitcher
+    let quickActions: QuickActions
+    let hotkeys: CommandHotkeys
     @State private var theme = Preferences.load().theme ?? .system
     @State private var liquidGlass = Preferences.load().liquidGlass ?? true
     @State private var section = SettingsSection.general
@@ -276,6 +294,9 @@ private struct SettingsView: View {
             GeneralSettings(language: $language, theme: $theme, liquidGlass: $liquidGlass)
         case .finder: FinderSettings(language: language)
         case .keyboard: KeyboardSettings(switcher: keyboard, language: language)
+        case .quickActions: QuickActionsSettings(actions: quickActions)
+        case .hotkeys:
+            CommandHotkeySettings(hotkeys: hotkeys, keyboard: keyboard, language: language)
         case .permissions: PermissionSettings(folderAccess: folderAccess)
         }
     }
@@ -313,6 +334,7 @@ private struct GeneralSettings: View {
                     Text("System Language").tag(AppLanguage.system)
                     Text(verbatim: "English").tag(AppLanguage.english)
                     Text(verbatim: "Русский").tag(AppLanguage.russian)
+                    Text(verbatim: "Українська").tag(AppLanguage.ukrainian)
                 }
             }
             Section("Appearance") {

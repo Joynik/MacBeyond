@@ -257,11 +257,14 @@ extension KeyboardSettings {
                     .monospacedDigit()
                     .frame(minWidth: 60, alignment: .trailing)
             }
-            Picker("Highlight Color", selection: guidePreference(\.color)) {
-                Text("Green").tag(GuideColor.green)
-                Text("Blue").tag(GuideColor.blue)
-                Text("Orange").tag(GuideColor.orange)
-                Text("Purple").tag(GuideColor.purple)
+            Picker(
+                "Close Shortcut Guide",
+                selection: Binding(
+                    get: { switcher.guidePreferences.dismissalMode },
+                    set: { mode in saveGuide { $0.dismissal = mode } })
+            ) {
+                Text("When the Key Is Released").tag(ShortcutGuideDismissal.keyRelease)
+                Text("When Focus Is Lost").tag(ShortcutGuideDismissal.focusLoss)
             }
             if switcher.guidePreferences.enabled && !switcher.guideHasAccessibility {
                 SettingsStatus(

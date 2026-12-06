@@ -69,6 +69,10 @@ final class KeyboardSwitcher {
 
     func cancelGuide() { guide.cancel() }
 
+    func trackActiveApps() { guide.trackActiveApps() }
+
+    func openShortcutGuide() { guide.openFromMenu() }
+
     func refresh() {
         sources = KeyboardSource.enabled()
         canListen = CGPreflightListenEventAccess()

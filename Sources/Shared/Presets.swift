@@ -5,6 +5,7 @@ enum AppLanguage: String, Codable, CaseIterable {
     case system
     case english = "en"
     case russian = "ru"
+    case ukrainian = "uk"
 
     var locale: Locale {
         self == .system ? .current : Locale(identifier: rawValue)
@@ -94,12 +95,20 @@ enum FinderMenuAction: String, CaseIterable {
     case create
     case terminal
     case copyPath
+    case copyName, copyFullName, cut, moveTo, copyTo, copySHA256, symbolicLink
 
     var title: String {
         switch self {
         case .create: "Create"
         case .terminal: "Open in Terminal"
         case .copyPath: "Copy Path"
+        case .copyName: "Copy Name"
+        case .copyFullName: "Copy Name with Extension"
+        case .cut: "Cut"
+        case .moveTo: "Move to…"
+        case .copyTo: "Copy to…"
+        case .copySHA256: "Copy SHA-256"
+        case .symbolicLink: "Copy as Symbolic Link"
         }
     }
 
@@ -108,6 +117,12 @@ enum FinderMenuAction: String, CaseIterable {
         case .create: "plus.square"
         case .terminal: "terminal"
         case .copyPath: "document.on.document"
+        case .copyName, .copyFullName: "text.cursor"
+        case .cut: "scissors"
+        case .moveTo: "folder.badge.minus"
+        case .copyTo: "folder.badge.plus"
+        case .copySHA256: "number"
+        case .symbolicLink: "link"
         }
     }
 
@@ -118,6 +133,63 @@ enum SettingsTheme: String, CaseIterable, Codable {
     case system, light, dark
 }
 
+struct QuickActionOrder: Codable {
+    var groups: [String] = []
+    var commands: [String: [String]] = [:]
+
+    func withSeparateWindowGroups() -> Self {
+        let legacy = "Applications and Windows"
+        let replacement = ["Applications", "Windows"]
+        var updated = self
+        updated.groups = groups.flatMap { $0 == legacy ? replacement : [$0] }
+        if let saved = updated.commands.removeValue(forKey: legacy) {
+            for group in replacement where updated.commands[group] == nil {
+                updated.commands[group] = saved
+            }
+        }
+        return updated
+    }
+
+    static func ordered(_ defaults: [String], using saved: [String]) -> [String] {
+        var remaining = Set(defaults)
+        let known = saved.filter { remaining.remove($0) != nil }
+        return known + defaults.filter { remaining.contains($0) }
+    }
+
+    static func moving(
+        _ source: String, relativeTo target: String, after: Bool, in order: [String]
+    ) -> [String] {
+        guard source != target, let sourceIndex = order.firstIndex(of: source),
+            let targetIndex = order.firstIndex(of: target)
+        else { return order }
+        var updated = order
+        updated.remove(at: sourceIndex)
+        updated.insert(
+            source, at: targetIndex + (after ? 1 : 0) - (sourceIndex < targetIndex ? 1 : 0))
+        return updated
+    }
+}
+
+struct CommandHotkey: Codable {
+    let keyCode: Int
+    let modifiers: Int
+    let label: String
+
+    func matches(keyCode: Int, modifiers: Int) -> Bool {
+        self.keyCode == keyCode && self.modifiers == modifiers
+    }
+
+    func conflicts(with keyboard: KeyboardPreferences?, guide: ShortcutGuidePreferences?) -> Bool {
+        if let keyboard, keyboard.enabled {
+            if matches(keyCode: keyboard.keyCode, modifiers: keyboard.modifiers) { return true }
+        }
+        if let guide, guide.enabled, let code = guide.keyCode {
+            return matches(keyCode: code, modifiers: guide.modifiers ?? 0)
+        }
+        return false
+    }
+}
+
 struct Preferences: Codable {
     var creationEnabled = true
     var presets = Preset.defaults
@@ -126,6 +198,10 @@ struct Preferences: Codable {
     var terminalEnabled: Bool?
     var copyPathEnabled: Bool?
     var menuOrder: [String]?
+    var hiddenItemActions: [String]?
+    var hiddenQuickActions: [String]?
+    var quickActionOrder: QuickActionOrder?
+    var commandHotkeys: [String: CommandHotkey]?
     var theme: SettingsTheme?
     var liquidGlass: Bool?
     var keyboard: KeyboardPreferences?
@@ -146,6 +222,20 @@ struct Preferences: Codable {
         case .create: creationEnabled
         case .terminal: terminalEnabled ?? true
         case .copyPath: copyPathEnabled ?? true
+        default: !(hiddenItemActions ?? []).contains(action.rawValue)
+        }
+    }
+
+    mutating func setVisible(_ enabled: Bool, action: FinderMenuAction) {
+        switch action {
+        case .create: creationEnabled = enabled
+        case .terminal: terminalEnabled = enabled
+        case .copyPath: copyPathEnabled = enabled
+        default:
+            var hidden = hiddenItemActions ?? []
+            hidden.removeAll { $0 == action.rawValue }
+            if !enabled { hidden.append(action.rawValue) }
+            hiddenItemActions = hidden
         }
     }
 

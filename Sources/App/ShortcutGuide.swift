@@ -6,15 +6,37 @@ final class ShortcutGuide {
     private var hold = ShortcutGuideHold()
     private var displayTask: Task<Void, Never>?
     private var panel: NSPanel?
-    private let display = ShortcutGuideDisplay()
+    private var isPinned = false
+    private var outsideClick: Any?
+    private var localClick: Any?
+    private var appActivation: NSObjectProtocol?
+    private var activationTracker: NSObjectProtocol?
+    private var mostRecentExternalApp: NSRunningApplication?
+
+    func trackActiveApps() {
+        guard activationTracker == nil else { return }
+        let workspace = NSWorkspace.shared
+        rememberExternalApp(workspace.frontmostApplication)
+        activationTracker = workspace.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let app =
+                notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            MainActor.assumeIsolated { self?.rememberExternalApp(app) }
+        }
+    }
+
+    private func rememberExternalApp(_ app: NSRunningApplication?) {
+        if let app, app.processIdentifier != getpid() { mostRecentExternalApp = app }
+    }
 
     func handle(_ type: CGEventType, event: CGEvent, settings: ShortcutGuidePreferences) {
+        guard !isPinned else { return }
         let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
             .intersection(KeyboardSwitcher.shortcutModifiers)
         let action = action(
             type, code: code, flags: flags, deviceFlags: event.flags.rawValue, settings: settings)
-        display.modifiers = flags
         switch action {
         case .arm: schedule(settings)
         case .dismiss: hide()
@@ -49,43 +71,93 @@ final class ShortcutGuide {
         }
     }
 
+    func openFromMenu() {
+        cancel()
+        guard AXIsProcessTrusted() else {
+            let option = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+            _ = AXIsProcessTrustedWithOptions([option: true] as CFDictionary)
+            return
+        }
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        let target = frontmost?.processIdentifier == getpid() ? mostRecentExternalApp : frontmost
+        guard let app = target ?? frontmost, !app.isTerminated else { return }
+        isPinned = true
+        observeDismissal(targetPID: app.processIdentifier)
+        displayTask = Task { [weak self] in
+            await self?.load(app)
+        }
+    }
+
+    private func observeDismissal(targetPID: pid_t) {
+        let mouseDown: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        outsideClick = NSEvent.addGlobalMonitorForEvents(matching: mouseDown) { [weak self] _ in
+            MainActor.assumeIsolated { self?.cancel() }
+        }
+        localClick = NSEvent.addLocalMonitorForEvents(matching: mouseDown) { [weak self] event in
+            if event.window == nil || event.window != self?.panel { self?.cancel() }
+            return event
+        }
+        appActivation = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] notification in
+            let app =
+                notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
+            if app?.processIdentifier != targetPID {
+                MainActor.assumeIsolated { self?.cancel() }
+            }
+        }
+    }
+
     private func schedule(_ settings: ShortcutGuidePreferences) {
         displayTask = Task { [weak self] in
             do {
                 try await Task.sleep(for: .milliseconds(settings.delay))
             } catch { return }
-            guard let self, AXIsProcessTrusted(),
-                let app = NSWorkspace.shared.frontmostApplication
+            guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication
             else { return }
-
-            let pid = app.processIdentifier
-            let reader = Task.detached(priority: .userInitiated) { MenuShortcuts.read(pid: pid) }
-            let groups = await withTaskCancellationHandler {
-                await reader.value
-            } onCancel: {
-                reader.cancel()
-            }
-            guard !Task.isCancelled,
-                NSWorkspace.shared.frontmostApplication?.processIdentifier == pid,
-                hold.show()
-            else { return }
-            show(app, groups: groups, color: settings.color)
+            await self?.load(app, dismissal: settings.dismissalMode)
         }
     }
 
-    private func show(_ app: NSRunningApplication, groups: [MenuShortcutGroup], color: GuideColor) {
+    private func load(
+        _ app: NSRunningApplication, dismissal: ShortcutGuideDismissal = .focusLoss
+    ) async {
+        let pid = app.processIdentifier
+        let reader = Task.detached(priority: .userInitiated) { MenuShortcuts.read(pid: pid) }
+        let groups = await withTaskCancellationHandler {
+            await reader.value
+        } onCancel: {
+            reader.cancel()
+        }
+        guard !Task.isCancelled else { return }
+        guard
+            isPinned
+                || (NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+                    && hold.show())
+        else { return }
+        if dismissal == .focusLoss && !isPinned {
+            isPinned = true
+            observeDismissal(targetPID: pid)
+        }
+        show(app, groups: groups)
+    }
+
+    private func show(_ app: NSRunningApplication, groups: [MenuShortcutGroup]) {
         guard
             let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) })
                 ?? NSScreen.main
-        else { return }
+        else {
+            cancel()
+            return
+        }
         let visible = screen.visibleFrame
         let rowCount = groups.reduce(0) { $0 + $1.shortcuts.count }
-        let maxColumns = max(1, min(4, Int((visible.width - 24) / 280)))
+        let maxColumns = max(1, min(4, Int((visible.width - 24) / 290)))
         let columns = min(maxColumns, max(1, groups.count), max(1, (rowCount + 13) / 14))
         let sections = makeColumns(groups, count: columns)
         let longestColumn = sections.map { $0.reduce(0) { $0 + estimatedHeight($1) } }.max() ?? 124
-        let width = min(visible.width - 40, max(360, CGFloat(columns * 280 + 24)))
-        let height = min(visible.height - 40, max(200, CGFloat(longestColumn + 100)))
+        let width = min(visible.width - 40, max(360, CGFloat(columns * 290 + 24)))
+        let height = min(visible.height * 0.86, max(190, CGFloat(longestColumn + 86)))
         let rect = NSRect(
             x: visible.midX - width / 2, y: visible.midY - height / 2, width: width, height: height)
         let panel = NSPanel(
@@ -104,8 +176,7 @@ final class ShortcutGuide {
         default: break
         }
         let view = ShortcutGuideView(
-            appName: app.localizedName ?? "", icon: app.icon, columns: sections, color: color,
-            display: display
+            appName: app.localizedName ?? "", icon: app.icon, columns: sections
         )
         .environment(\.locale, (preferences.language ?? .system).locale)
         panel.contentView = NSHostingView(rootView: view)
@@ -137,9 +208,9 @@ final class ShortcutGuide {
     }
 
     private func estimatedHeight(_ group: MenuShortcutGroup) -> Int {
-        34
+        32
             + group.shortcuts.indices.reduce(0) { height, index in
-                height + 29 + (startsSubmenu(in: group, at: index) ? 22 : 0)
+                height + 21 + (startsSubmenu(in: group, at: index) ? 20 : 0)
             }
     }
 
@@ -148,6 +219,13 @@ final class ShortcutGuide {
         displayTask = nil
         panel?.orderOut(nil)
         panel = nil
+        isPinned = false
+        if let outsideClick { NSEvent.removeMonitor(outsideClick) }
+        if let localClick { NSEvent.removeMonitor(localClick) }
+        if let appActivation { NSWorkspace.shared.notificationCenter.removeObserver(appActivation) }
+        outsideClick = nil
+        localClick = nil
+        appActivation = nil
     }
 }
 
@@ -174,12 +252,6 @@ extension GuideModifier {
     }
 }
 
-@MainActor
-@Observable
-final class ShortcutGuideDisplay {
-    var modifiers: NSEvent.ModifierFlags = []
-}
-
 private func startsSubmenu(in group: MenuShortcutGroup, at index: Int) -> Bool {
     let path = group.shortcuts[index].path
     return !path.isEmpty && (index == 0 || path != group.shortcuts[index - 1].path)
@@ -189,18 +261,6 @@ private struct ShortcutGuideView: View {
     let appName: String
     let icon: NSImage?
     let columns: [[MenuShortcutGroup]]
-    let color: GuideColor
-    let display: ShortcutGuideDisplay
-
-    private var accent: Color {
-        switch color {
-        case .green: .green
-        case .blue: .blue
-        case .orange: .orange
-        case .purple: .purple
-        }
-    }
-
     var body: some View {
         VStack(spacing: 0) {
             header
@@ -210,9 +270,9 @@ private struct ShortcutGuideView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollView {
-                    HStack(alignment: .top, spacing: 14) {
+                    HStack(alignment: .top, spacing: 18) {
                         ForEach(columns.indices, id: \.self) { column in
-                            VStack(alignment: .leading, spacing: 12) {
+                            VStack(alignment: .leading, spacing: 13) {
                                 ForEach(columns[column].indices, id: \.self) { index in
                                     group(columns[column][index])
                                 }
@@ -255,9 +315,9 @@ private struct ShortcutGuideView: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
                 .foregroundStyle(.secondary)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 6)
-            Divider().padding(.horizontal, 8)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 5)
+            Divider().padding(.bottom, 4)
             ForEach(group.shortcuts.indices, id: \.self) { index in
                 let shortcut = group.shortcuts[index]
                 if let submenu = shortcut.path.last, startsSubmenu(in: group, at: index) {
@@ -271,31 +331,27 @@ private struct ShortcutGuideView: View {
                 row(shortcut)
             }
         }
-        .padding(3)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func row(_ shortcut: MenuShortcut) -> some View {
-        let flags = shortcut.modifiers.reduce(into: NSEvent.ModifierFlags()) { $0.insert($1.flag) }
-        let highlighted =
-            shortcut.enabled && !display.modifiers.isEmpty && flags == display.modifiers
-        return HStack(spacing: 7) {
+        HStack(spacing: 8) {
             Text(shortcut.title)
                 .fixedSize(horizontal: false, vertical: true)
                 .help(shortcut.title)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            Text(verbatim: shortcut.symbols + shortcut.key)
-                .font(.system(.caption, design: .monospaced, weight: .semibold))
+            Text(verbatim: shortcut.symbols)
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(.secondary)
                 .fixedSize()
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
-                .background(.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+            Text(verbatim: shortcut.key)
+                .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                .frame(minWidth: 23, alignment: .center)
+                .fixedSize()
         }
-        .font(.callout)
+        .font(.system(size: 12))
         .foregroundStyle(shortcut.enabled ? Color.primary : Color.secondary)
-        .padding(.horizontal, 6)
-        .frame(minHeight: 27)
-        .background(
-            highlighted ? accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .frame(minHeight: 21)
     }
 }

@@ -5,7 +5,10 @@ import Carbon.HIToolbox
 @MainActor
 final class FinderActions: NSObject, NSApplicationDelegate {
     let keyboard = KeyboardSwitcher()
+    let quickActions = QuickActions()
+    let hotkeys = CommandHotkeys()
     let folderAccess = FolderAccess()
+    private let itemActions = FinderItemActions()
     private var watcher: DispatchSourceFileSystemObject?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,6 +24,11 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         let preferences = Preferences.load()
         keyboard.configure(preferences.keyboard ?? KeyboardPreferences())
         keyboard.configureGuide(preferences.shortcutGuide ?? ShortcutGuidePreferences())
+        keyboard.trackActiveApps()
+        itemActions.cutShortcut.commandHandler = { [weak self] event in
+            self?.handleHotkey(event) ?? false
+        }
+        itemActions.refreshShortcut()
         folderAccess.checkAll()
         do {
             try FileManager.default.createDirectory(
@@ -42,6 +50,60 @@ final class FinderActions: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         keyboard.refresh()
+        itemActions.refreshShortcut()
+    }
+
+    private func handleHotkey(_ event: CGEvent) -> Bool {
+        guard !keyboard.isRecordingShortcut,
+            let target = hotkeys.command(for: event, keyboard: keyboard)
+        else {
+            return false
+        }
+        if let action = target.quickAction {
+            if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+                Task {
+                    await quickActions.run(
+                        action, keyboard: keyboard, language: Preferences.load().language ?? .system
+                    )
+                }
+            }
+            return true
+        }
+
+        guard let action = target.finderAction,
+            let app = NSWorkspace.shared.frontmostApplication,
+            app.bundleIdentifier == "com.apple.finder",
+            itemActions.cutShortcut.finderFileViewIsFocused(pid: app.processIdentifier)
+        else { return false }
+        if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+            Task { performFinderHotkey(action) }
+        }
+        return true
+    }
+
+    private func performFinderHotkey(_ action: FinderMenuAction) {
+        let preferences = Preferences.load()
+        guard preferences.shows(action) else { return }
+        do {
+            let allowsFolder = action == .copyPath || action == .terminal
+            guard let url = try FinderHotkeySelection.url(allowsFolder: allowsFolder) else {
+                return
+            }
+            switch action {
+            case .copyPath: handle(FinderRequest(copyPath: true, folder: url))
+            case .terminal:
+                handle(FinderRequest(terminal: preferences.terminal ?? .warp, folder: url))
+            default:
+                guard
+                    let command = FinderItemCommand.allCases.first(where: {
+                        $0.menuAction == action
+                    })
+                else { return }
+                handleItem(command, url: url, preferences: preferences)
+            }
+        } catch {
+            presentError(error, title: "Could Not Perform Finder Action")
+        }
     }
 
     private func handleRequests() {
@@ -67,6 +129,10 @@ final class FinderActions: NSObject, NSApplicationDelegate {
 
     private func handle(_ request: FinderRequest) {
         let preferences = Preferences.load()
+        if let command = request.itemCommand {
+            handleItem(command, url: request.folder, preferences: preferences)
+            return
+        }
         if request.copyPath == true {
             guard preferences.shows(.copyPath), request.folder.isFileURL else { return }
             let pasteboard = NSPasteboard.general
@@ -107,6 +173,17 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             selectForRename(item, in: folder)
         } catch {
             presentError(error)
+        }
+    }
+
+    private func handleItem(_ command: FinderItemCommand, url: URL, preferences: Preferences) {
+        guard preferences.shows(command.menuAction), url.isFileURL else { return }
+        Task {
+            do {
+                try await itemActions.perform(command, url: url)
+            } catch {
+                presentError(error, title: "Could Not Perform Finder Action")
+            }
         }
     }
 

@@ -20,6 +20,8 @@
 	<string>$(MACOSX_DEPLOYMENT_TARGET)</string>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>MacBeyond uses Finder and System Events for Trash and appearance quick actions.</string>
 	<key>NSDesktopFolderUsageDescription</key>
 	<string>MacBeyond needs access to create files and folders on your Desktop.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
@@ -30,6 +32,16 @@
 	<string>MacBeyond needs access to create files and folders on external disks.</string>
 	<key>UTExportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>local.macbeyond.quick-action-order</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>MacBeyond Quick Action Order</string>
+		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>local.macbeyond.preset-order</string>

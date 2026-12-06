@@ -18,11 +18,14 @@ struct FinderSettings: View {
                     }
                 }
             }
-            Section("Finder Menu Order") {
-                VStack(spacing: 0) {
-                    ForEach(preferences.menuActions, id: \.self) { action in
-                        menuOrderRow(action)
-                    }
+            Section("File and Folder Actions") {
+                ForEach(
+                    preferences.menuActions.filter {
+                        $0 != .create && $0 != .terminal
+                    },
+                    id: \.self
+                ) { action in
+                    menuToggle(LocalizedStringKey(action.title), action: action)
                 }
             }
             Section("Create Menu") {
@@ -54,8 +57,12 @@ struct FinderSettings: View {
                 }
                 .disabled(!preferences.shows(.terminal))
             }
-            Section("Copy Path") {
-                menuToggle("Show Copy Path", action: .copyPath)
+            Section("Finder Menu Order") {
+                VStack(spacing: 0) {
+                    ForEach(preferences.menuActions, id: \.self) { action in
+                        menuOrderRow(action)
+                    }
+                }
             }
             if editing == nil, let error { SettingsError(message: error) }
         }
@@ -75,15 +82,7 @@ struct FinderSettings: View {
         Toggle(
             isOn: Binding(
                 get: { preferences.shows(action) },
-                set: { enabled in
-                    change {
-                        switch action {
-                        case .create: $0.creationEnabled = enabled
-                        case .terminal: $0.terminalEnabled = enabled
-                        case .copyPath: $0.copyPathEnabled = enabled
-                        }
-                    }
-                })
+                set: { enabled in change { $0.setVisible(enabled, action: action) } })
         ) {
             Label(title, systemImage: action.icon)
         }

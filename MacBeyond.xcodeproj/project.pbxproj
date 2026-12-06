@@ -8,28 +8,39 @@
 
 /* Begin PBXBuildFile section */
 		05214EA786E3C68AC3CE545D /* FinderActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07CA1C6D3B58E1B3FE514133 /* FinderActions.swift */; };
+		05CBDAED8880AC26D9099D93 /* CleaningExitGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FABCE4266780D1766F8E3 /* CleaningExitGesture.swift */; };
+		0CD30216C3155704ED09649E /* SystemQuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456269A1340270CEB5AE92F /* SystemQuickActions.swift */; };
 		0DC32A00CD576EC2CE6DE143 /* FinderSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D644E435D2B1E7CA3A26A2C7 /* FinderSettings.swift */; };
 		0F105C4DFBC2233BD46E2CDA /* Lucide-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 32CED6E9B25918CAD7FA8D5C /* Lucide-LICENSE.txt */; };
 		129D6CBFE60F724017BD8E13 /* folder-plus.svg in Resources */ = {isa = PBXBuildFile; fileRef = C7821856ACCEAE0B7C736B78 /* folder-plus.svg */; };
 		14F255283153FCD01A2735F9 /* file-text.svg in Resources */ = {isa = PBXBuildFile; fileRef = 00049ECE18A8A2588FE70FBF /* file-text.svg */; };
 		1593EE30A807CD3CA35793FF /* PresetInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE6F10BAA7C8BCC6517AEF6 /* PresetInsertion.swift */; };
 		1F1F2F99C97019C008E89FF6 /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */; };
+		2D4985092ED2EE1BB9FE131F /* FinderFileTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29FD35D402913666C0C66F6 /* FinderFileTransfer.swift */; };
 		32514CC84FCC67D82AA47D10 /* KeyboardSwitcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3882E9E5511A900B17FEF59 /* KeyboardSwitcher.swift */; };
 		37AAFB0C2AA99055BAB55D9F /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF58958CAC6BAD1CC00C0B14 /* Presets.swift */; };
 		39F4AB2B869D4C499D47429E /* braces.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3C841E31529417A98CC05C4C /* braces.svg */; };
 		3C79BA557ABAF2059EA0CD11 /* FinderRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D53B487751BB03751F5A55 /* FinderRequest.swift */; };
 		3EC3495B4AE05BA55B748B5C /* presentation.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0A3C6E94A2903571E0A32621 /* presentation.svg */; };
+		49C286FDE453E1DCFAD69B99 /* FinderClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18CD4023522A695D9DDE6F2 /* FinderClipboard.swift */; };
+		4C65A18428C4A0CCB40AA445 /* FinderFileTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A29FD35D402913666C0C66F6 /* FinderFileTransfer.swift */; };
 		5062EA5BEB4B2F5DD9D0DF05 /* PermissionSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C219869E20214B63E6A3BAFC /* PermissionSettings.swift */; };
 		5E02BA33FC738DDC8511DD76 /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C1E780F72C88A9C46BDD8D /* BrandAssets.xcassets */; };
+		624E93570737D41114EE53FB /* FinderCutPasteShortcut.swift in Sources */ = {isa = PBXBuildFile; fileRef = 735A82592504C04ACBAC9E15 /* FinderCutPasteShortcut.swift */; };
 		64F8C77BDD3F91D82D85A4C9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C939A9CC7B51C0E5246D7528 /* Localizable.strings */; };
 		6542DD282C1CAE44A682AA44 /* AppAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B82320EE1584B78EC718EED1 /* AppAssets.xcassets */; };
+		675377CB39BAA59E2D6316D2 /* CleaningMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2987768D9BC00FDACD8DD8 /* CleaningMode.swift */; };
 		69273422DD9931BC5EA429DE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 15242492B4AC388575654BCC /* InfoPlist.strings */; };
+		69E6DCE4EC1683417706EE40 /* CleaningExitGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BA57DCA251C0F2F614E9B9 /* CleaningExitGestureTests.swift */; };
 		6DC70CCD44B845F0AAFF3664 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF58958CAC6BAD1CC00C0B14 /* Presets.swift */; };
+		7162D3E97CBA79FA00555FC7 /* FinderItemActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D6E54D02CA5CC59B261C6ED /* FinderItemActions.swift */; };
+		723159C90035C66762B3C9BE /* NotificationQuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF2CAAAC9244F0132C370C0A /* NotificationQuickActions.swift */; };
 		7471CB92C50233B7E3FB9411 /* ShortcutGuidePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB1B9807A687AC4B45217C4 /* ShortcutGuidePreferences.swift */; };
 		74E3AC71743E389F78DE6019 /* TOML in Frameworks */ = {isa = PBXBuildFile; productRef = 4E2B8A5EED7016E1F36E0C81 /* TOML */; };
 		7554BCA0FDF7AB8504257801 /* KeyboardSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = F32CD19F4871D19B1BD481B4 /* KeyboardSettings.swift */; };
 		7AB8B464CFB59A5B162D3EAE /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C939A9CC7B51C0E5246D7528 /* Localizable.strings */; };
 		7DD56C25EFAE8C9A72603D9E /* ShortcutGuidePreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB1B9807A687AC4B45217C4 /* ShortcutGuidePreferences.swift */; };
+		7E20AC18E72D3906ACAF1548 /* FinderClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18CD4023522A695D9DDE6F2 /* FinderClipboard.swift */; };
 		7EE3A8E48F00EBBA5A608E07 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 15242492B4AC388575654BCC /* InfoPlist.strings */; };
 		7F42366167EE0D6C0813D6A3 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF58958CAC6BAD1CC00C0B14 /* Presets.swift */; };
 		854503915E5A19C80F432EC1 /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C1E780F72C88A9C46BDD8D /* BrandAssets.xcassets */; };
@@ -40,20 +51,29 @@
 		8E801AB3FE7AE53AD2AB3E2F /* presentation.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0A3C6E94A2903571E0A32621 /* presentation.svg */; };
 		91321E3C510662397A9E7D4E /* file-spreadsheet.svg in Resources */ = {isa = PBXBuildFile; fileRef = E26728BA013532056D4FEE5A /* file-spreadsheet.svg */; };
 		913F6474BAA462F986915F93 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */; };
+		95EB811D07E8266C7D12F33D /* CleaningExitGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD0FABCE4266780D1766F8E3 /* CleaningExitGesture.swift */; };
 		98D43E88528278FF70EC818D /* ShortcutGuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E31E73E0DCA12BD3A41D8A49 /* ShortcutGuideTests.swift */; };
 		9B7D9AB660964BD8E86C3614 /* CreateItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877059C6767D5E476B1B1EF8 /* CreateItem.swift */; };
 		9C10B55983A16934FABE43F5 /* ShortcutGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52CA4AE923D914F6CDEAFFFB /* ShortcutGuide.swift */; };
 		9D22863CF62D39C6D8CFDC30 /* file.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0BD7976B826D912898BC9C06 /* file.svg */; };
 		9F5EAF96B1A4518D54B91402 /* KeyboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B235B3F4536DDA2C904E1E09 /* KeyboardTests.swift */; };
+		A2D278108A23580573E9F3CD /* FinderFileTransferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96E8D8AA67D3601D15C3D83 /* FinderFileTransferTests.swift */; };
 		A6B6105EB0CFB39FD1D57284 /* FinderRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D53B487751BB03751F5A55 /* FinderRequest.swift */; };
 		A834BE59334BE4B5FA94BFD0 /* file-text.svg in Resources */ = {isa = PBXBuildFile; fileRef = 00049ECE18A8A2588FE70FBF /* file-text.svg */; };
 		A8356D24DDF64DA31892B6C9 /* MacBeyondFinder.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A96E8BD30F67519E0D18CE18 /* MacBeyondFinder.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		ADA8757158E24E075F5D9373 /* WindowQuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD1152FD8B474761374F51F3 /* WindowQuickActions.swift */; };
+		B0B75DBCF9DB521001F7CEB6 /* CommandHotkeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5AAE5196C2CB7522286E7DA2 /* CommandHotkeys.swift */; };
 		B3F4361DAA36F0627B19AE23 /* FinderRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D53B487751BB03751F5A55 /* FinderRequest.swift */; };
 		B4978DE650B6C5AB0F38CE62 /* file-spreadsheet.svg in Resources */ = {isa = PBXBuildFile; fileRef = E26728BA013532056D4FEE5A /* file-spreadsheet.svg */; };
+		BA5542B3B9CBC6930A35F9B3 /* FinderClipboard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A18CD4023522A695D9DDE6F2 /* FinderClipboard.swift */; };
+		BBC22283091AE0E9CDB9C9AA /* QuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD5205EB16FFAD4CFA25FA13 /* QuickActions.swift */; };
+		BDBD8006089B07EC5898CAF0 /* QuickActionsSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7CF3DA8BD5B238A9BB4650 /* QuickActionsSettings.swift */; };
 		BEEFBCB542EC4A2B4562CE6F /* FinderExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = B180498C08BF78D2AF2C6850 /* FinderExtension.swift */; };
 		CAF3D871C38EF7D2A96D03D0 /* braces.svg in Resources */ = {isa = PBXBuildFile; fileRef = 3C841E31529417A98CC05C4C /* braces.svg */; };
+		DA2F9EA464B55E2313F68851 /* AudioQuickActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDBA813DA38584FBA45CE644 /* AudioQuickActions.swift */; };
 		DAAA6E8ED7BCA6C764919649 /* MenuShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = C5B049D73B4F81D4BFF184E1 /* MenuShortcuts.swift */; };
 		DE0C5C7BD826DDBE3DFC5F39 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */; };
+		DE3BBC84A21EDD02AFDE0D48 /* FinderHotkeySelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7524FC7B7A52C5D2BCA4F4B0 /* FinderHotkeySelection.swift */; };
 		E02F854623090829FB9377A5 /* MacBeyondApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF93E6059287334EFA67DDC0 /* MacBeyondApp.swift */; };
 		E05F4F2146E6DABFFBE46D3E /* TOML in Frameworks */ = {isa = PBXBuildFile; productRef = 4CF2D0779B83ED47022C4F22 /* TOML */; };
 		E376CD89BCB854460597CD90 /* CreateItem.swift in Sources */ = {isa = PBXBuildFile; fileRef = 877059C6767D5E476B1B1EF8 /* CreateItem.swift */; };
@@ -97,29 +117,44 @@
 		0A3C6E94A2903571E0A32621 /* presentation.svg */ = {isa = PBXFileReference; path = presentation.svg; sourceTree = "<group>"; };
 		0BD7976B826D912898BC9C06 /* file.svg */ = {isa = PBXFileReference; path = file.svg; sourceTree = "<group>"; };
 		0CE6F10BAA7C8BCC6517AEF6 /* PresetInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetInsertion.swift; sourceTree = "<group>"; };
+		0D6E54D02CA5CC59B261C6ED /* FinderItemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderItemActions.swift; sourceTree = "<group>"; };
 		1C9C40470167E3FAFBCEE614 /* MacBeyondTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBeyondTests.swift; sourceTree = "<group>"; };
 		2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLauncher.swift; sourceTree = "<group>"; };
 		32CED6E9B25918CAD7FA8D5C /* Lucide-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Lucide-LICENSE.txt"; sourceTree = "<group>"; };
 		36843E3D2259749C069DAC54 /* SettingsFeedback.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsFeedback.swift; sourceTree = "<group>"; };
 		3A110E48DA0C0EC0927E9B76 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
 		3C841E31529417A98CC05C4C /* braces.svg */ = {isa = PBXFileReference; path = braces.svg; sourceTree = "<group>"; };
+		3E2987768D9BC00FDACD8DD8 /* CleaningMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleaningMode.swift; sourceTree = "<group>"; };
 		52CA4AE923D914F6CDEAFFFB /* ShortcutGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutGuide.swift; sourceTree = "<group>"; };
 		596E2DB72E1D465BCEB8F728 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Localizable.strings; sourceTree = "<group>"; };
 		5A88E63C17DE420791A1325D /* MacBeyond.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MacBeyond.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		5AAE5196C2CB7522286E7DA2 /* CommandHotkeys.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandHotkeys.swift; sourceTree = "<group>"; };
+		6F7CF3DA8BD5B238A9BB4650 /* QuickActionsSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionsSettings.swift; sourceTree = "<group>"; };
 		7192E69768F569BEB905ACFE /* MacBeyondTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = MacBeyondTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		735A82592504C04ACBAC9E15 /* FinderCutPasteShortcut.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderCutPasteShortcut.swift; sourceTree = "<group>"; };
+		7524FC7B7A52C5D2BCA4F4B0 /* FinderHotkeySelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderHotkeySelection.swift; sourceTree = "<group>"; };
 		78D53B487751BB03751F5A55 /* FinderRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderRequest.swift; sourceTree = "<group>"; };
 		82130B907A7960EC573B7AA7 /* SettingsWindowDock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsWindowDock.swift; sourceTree = "<group>"; };
 		877059C6767D5E476B1B1EF8 /* CreateItem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CreateItem.swift; sourceTree = "<group>"; };
+		90BA57DCA251C0F2F614E9B9 /* CleaningExitGestureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleaningExitGestureTests.swift; sourceTree = "<group>"; };
+		93B18AB4136A143D60B07279 /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A18CD4023522A695D9DDE6F2 /* FinderClipboard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderClipboard.swift; sourceTree = "<group>"; };
+		A29FD35D402913666C0C66F6 /* FinderFileTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderFileTransfer.swift; sourceTree = "<group>"; };
 		A96E8BD30F67519E0D18CE18 /* MacBeyondFinder.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MacBeyondFinder.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		AD0FABCE4266780D1766F8E3 /* CleaningExitGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CleaningExitGesture.swift; sourceTree = "<group>"; };
 		AF58958CAC6BAD1CC00C0B14 /* Presets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Presets.swift; sourceTree = "<group>"; };
 		B180498C08BF78D2AF2C6850 /* FinderExtension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderExtension.swift; sourceTree = "<group>"; };
 		B235B3F4536DDA2C904E1E09 /* KeyboardTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardTests.swift; sourceTree = "<group>"; };
 		B82320EE1584B78EC718EED1 /* AppAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = AppAssets.xcassets; sourceTree = "<group>"; };
+		B9A191A600C02168CAA5968E /* uk */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = uk; path = uk.lproj/Localizable.strings; sourceTree = "<group>"; };
 		BCB1B9807A687AC4B45217C4 /* ShortcutGuidePreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutGuidePreferences.swift; sourceTree = "<group>"; };
+		BD5205EB16FFAD4CFA25FA13 /* QuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActions.swift; sourceTree = "<group>"; };
 		C1D13B07047E4D53D77BDA35 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		C219869E20214B63E6A3BAFC /* PermissionSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionSettings.swift; sourceTree = "<group>"; };
 		C5B049D73B4F81D4BFF184E1 /* MenuShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuShortcuts.swift; sourceTree = "<group>"; };
 		C7821856ACCEAE0B7C736B78 /* folder-plus.svg */ = {isa = PBXFileReference; path = "folder-plus.svg"; sourceTree = "<group>"; };
+		C96E8D8AA67D3601D15C3D83 /* FinderFileTransferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderFileTransferTests.swift; sourceTree = "<group>"; };
+		CD1152FD8B474761374F51F3 /* WindowQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowQuickActions.swift; sourceTree = "<group>"; };
 		CF93E6059287334EFA67DDC0 /* MacBeyondApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBeyondApp.swift; sourceTree = "<group>"; };
 		D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
 		D644E435D2B1E7CA3A26A2C7 /* FinderSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderSettings.swift; sourceTree = "<group>"; };
@@ -129,7 +164,10 @@
 		E3882E9E5511A900B17FEF59 /* KeyboardSwitcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSwitcher.swift; sourceTree = "<group>"; };
 		E8C1E780F72C88A9C46BDD8D /* BrandAssets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = BrandAssets.xcassets; sourceTree = "<group>"; };
 		F32CD19F4871D19B1BD481B4 /* KeyboardSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardSettings.swift; sourceTree = "<group>"; };
+		F456269A1340270CEB5AE92F /* SystemQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemQuickActions.swift; sourceTree = "<group>"; };
 		F5316A73D3D5ACA2883B34E2 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		FDBA813DA38584FBA45CE644 /* AudioQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioQuickActions.swift; sourceTree = "<group>"; };
+		FF2CAAAC9244F0132C370C0A /* NotificationQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationQuickActions.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -163,6 +201,8 @@
 		13ACF639FBF9B7DA4081A24F /* Tests */ = {
 			isa = PBXGroup;
 			children = (
+				90BA57DCA251C0F2F614E9B9 /* CleaningExitGestureTests.swift */,
+				C96E8D8AA67D3601D15C3D83 /* FinderFileTransferTests.swift */,
 				B235B3F4536DDA2C904E1E09 /* KeyboardTests.swift */,
 				1C9C40470167E3FAFBCEE614 /* MacBeyondTests.swift */,
 				E31E73E0DCA12BD3A41D8A49 /* ShortcutGuideTests.swift */,
@@ -184,19 +224,32 @@
 			isa = PBXGroup;
 			children = (
 				B82320EE1584B78EC718EED1 /* AppAssets.xcassets */,
+				FDBA813DA38584FBA45CE644 /* AudioQuickActions.swift */,
+				AD0FABCE4266780D1766F8E3 /* CleaningExitGesture.swift */,
+				3E2987768D9BC00FDACD8DD8 /* CleaningMode.swift */,
+				5AAE5196C2CB7522286E7DA2 /* CommandHotkeys.swift */,
 				877059C6767D5E476B1B1EF8 /* CreateItem.swift */,
 				07CA1C6D3B58E1B3FE514133 /* FinderActions.swift */,
+				735A82592504C04ACBAC9E15 /* FinderCutPasteShortcut.swift */,
+				A29FD35D402913666C0C66F6 /* FinderFileTransfer.swift */,
+				7524FC7B7A52C5D2BCA4F4B0 /* FinderHotkeySelection.swift */,
+				0D6E54D02CA5CC59B261C6ED /* FinderItemActions.swift */,
 				D644E435D2B1E7CA3A26A2C7 /* FinderSettings.swift */,
 				F32CD19F4871D19B1BD481B4 /* KeyboardSettings.swift */,
 				E3882E9E5511A900B17FEF59 /* KeyboardSwitcher.swift */,
 				CF93E6059287334EFA67DDC0 /* MacBeyondApp.swift */,
 				C5B049D73B4F81D4BFF184E1 /* MenuShortcuts.swift */,
+				FF2CAAAC9244F0132C370C0A /* NotificationQuickActions.swift */,
 				C219869E20214B63E6A3BAFC /* PermissionSettings.swift */,
 				0CE6F10BAA7C8BCC6517AEF6 /* PresetInsertion.swift */,
+				BD5205EB16FFAD4CFA25FA13 /* QuickActions.swift */,
+				6F7CF3DA8BD5B238A9BB4650 /* QuickActionsSettings.swift */,
 				36843E3D2259749C069DAC54 /* SettingsFeedback.swift */,
 				82130B907A7960EC573B7AA7 /* SettingsWindowDock.swift */,
 				52CA4AE923D914F6CDEAFFFB /* ShortcutGuide.swift */,
+				F456269A1340270CEB5AE92F /* SystemQuickActions.swift */,
 				2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */,
+				CD1152FD8B474761374F51F3 /* WindowQuickActions.swift */,
 			);
 			name = App;
 			path = Sources/App;
@@ -253,6 +306,7 @@
 		D6F28CCDC2C21F1CA104FB3C /* Shared */ = {
 			isa = PBXGroup;
 			children = (
+				A18CD4023522A695D9DDE6F2 /* FinderClipboard.swift */,
 				78D53B487751BB03751F5A55 /* FinderRequest.swift */,
 				D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */,
 				AF58958CAC6BAD1CC00C0B14 /* Presets.swift */,
@@ -361,6 +415,7 @@
 				Base,
 				en,
 				ru,
+				uk,
 			);
 			mainGroup = 603571A583F193E44BAF830E;
 			minimizedProjectReferenceProxies = 1;
@@ -424,8 +479,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DA2F9EA464B55E2313F68851 /* AudioQuickActions.swift in Sources */,
+				95EB811D07E8266C7D12F33D /* CleaningExitGesture.swift in Sources */,
+				675377CB39BAA59E2D6316D2 /* CleaningMode.swift in Sources */,
+				B0B75DBCF9DB521001F7CEB6 /* CommandHotkeys.swift in Sources */,
 				E376CD89BCB854460597CD90 /* CreateItem.swift in Sources */,
 				05214EA786E3C68AC3CE545D /* FinderActions.swift in Sources */,
+				49C286FDE453E1DCFAD69B99 /* FinderClipboard.swift in Sources */,
+				624E93570737D41114EE53FB /* FinderCutPasteShortcut.swift in Sources */,
+				4C65A18428C4A0CCB40AA445 /* FinderFileTransfer.swift in Sources */,
+				DE3BBC84A21EDD02AFDE0D48 /* FinderHotkeySelection.swift in Sources */,
+				7162D3E97CBA79FA00555FC7 /* FinderItemActions.swift in Sources */,
 				A6B6105EB0CFB39FD1D57284 /* FinderRequest.swift in Sources */,
 				0DC32A00CD576EC2CE6DE143 /* FinderSettings.swift in Sources */,
 				DE0C5C7BD826DDBE3DFC5F39 /* KeyboardPreferences.swift in Sources */,
@@ -433,14 +497,19 @@
 				32514CC84FCC67D82AA47D10 /* KeyboardSwitcher.swift in Sources */,
 				E02F854623090829FB9377A5 /* MacBeyondApp.swift in Sources */,
 				DAAA6E8ED7BCA6C764919649 /* MenuShortcuts.swift in Sources */,
+				723159C90035C66762B3C9BE /* NotificationQuickActions.swift in Sources */,
 				5062EA5BEB4B2F5DD9D0DF05 /* PermissionSettings.swift in Sources */,
 				1593EE30A807CD3CA35793FF /* PresetInsertion.swift in Sources */,
 				6DC70CCD44B845F0AAFF3664 /* Presets.swift in Sources */,
+				BBC22283091AE0E9CDB9C9AA /* QuickActions.swift in Sources */,
+				BDBD8006089B07EC5898CAF0 /* QuickActionsSettings.swift in Sources */,
 				8E5F5919B43E6EFB37E7AD38 /* SettingsFeedback.swift in Sources */,
 				FBE5DD6A19AD12FE5B4FEF8B /* SettingsWindowDock.swift in Sources */,
 				9C10B55983A16934FABE43F5 /* ShortcutGuide.swift in Sources */,
 				7471CB92C50233B7E3FB9411 /* ShortcutGuidePreferences.swift in Sources */,
+				0CD30216C3155704ED09649E /* SystemQuickActions.swift in Sources */,
 				1F1F2F99C97019C008E89FF6 /* TerminalLauncher.swift in Sources */,
+				ADA8757158E24E075F5D9373 /* WindowQuickActions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -448,6 +517,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				7E20AC18E72D3906ACAF1548 /* FinderClipboard.swift in Sources */,
 				BEEFBCB542EC4A2B4562CE6F /* FinderExtension.swift in Sources */,
 				B3F4361DAA36F0627B19AE23 /* FinderRequest.swift in Sources */,
 				855BCC8AC37B2A5949BC0E99 /* KeyboardPreferences.swift in Sources */,
@@ -460,7 +530,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				05CBDAED8880AC26D9099D93 /* CleaningExitGesture.swift in Sources */,
+				69E6DCE4EC1683417706EE40 /* CleaningExitGestureTests.swift in Sources */,
 				9B7D9AB660964BD8E86C3614 /* CreateItem.swift in Sources */,
+				BA5542B3B9CBC6930A35F9B3 /* FinderClipboard.swift in Sources */,
+				2D4985092ED2EE1BB9FE131F /* FinderFileTransfer.swift in Sources */,
+				A2D278108A23580573E9F3CD /* FinderFileTransferTests.swift in Sources */,
 				3C79BA557ABAF2059EA0CD11 /* FinderRequest.swift in Sources */,
 				913F6474BAA462F986915F93 /* KeyboardPreferences.swift in Sources */,
 				9F5EAF96B1A4518D54B91402 /* KeyboardTests.swift in Sources */,
@@ -487,6 +562,7 @@
 			children = (
 				C1D13B07047E4D53D77BDA35 /* en */,
 				F5316A73D3D5ACA2883B34E2 /* ru */,
+				93B18AB4136A143D60B07279 /* uk */,
 			);
 			name = InfoPlist.strings;
 			sourceTree = "<group>";
@@ -496,6 +572,7 @@
 			children = (
 				596E2DB72E1D465BCEB8F728 /* en */,
 				DC89E2DE75257174824D08E6 /* ru */,
+				B9A191A600C02168CAA5968E /* uk */,
 			);
 			name = Localizable.strings;
 			sourceTree = "<group>";
@@ -676,6 +753,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = Config/App.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -691,6 +769,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/App.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				INFOPLIST_FILE = Config/App.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

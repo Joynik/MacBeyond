@@ -1,6 +1,84 @@
 import XCTest
 
 final class MacBeyondTests: XCTestCase {
+    func testSeparateWindowGroupsKeepPreviousPlacementAndRelativeOrder() {
+        let legacy = QuickActionOrder(
+            groups: ["Sound", "Applications and Windows", "Keyboard"],
+            commands: ["Applications and Windows": ["Quit", "Restore", "Open", "Minimize"]])
+        let updated = legacy.withSeparateWindowGroups()
+        XCTAssertEqual(updated.groups, ["Sound", "Applications", "Windows", "Keyboard"])
+        XCTAssertEqual(
+            QuickActionOrder.ordered(
+                ["Minimize", "Restore"], using: updated.commands["Windows"] ?? []),
+            ["Restore", "Minimize"])
+        XCTAssertEqual(
+            QuickActionOrder.ordered(
+                ["Open", "Quit"], using: updated.commands["Applications"] ?? []),
+            ["Quit", "Open"])
+    }
+
+    func testCommandHotkeyStartsUnassignedAndPersistsExactCombination() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        var preferences = Preferences()
+        try preferences.save(to: directory)
+        XCTAssertNil(Preferences.load(from: directory).commandHotkeys)
+
+        let shortcut = CommandHotkey(keyCode: 46, modifiers: 786_432, label: "M")
+        let id = "quick.Open Activity Monitor"
+        preferences.commandHotkeys = [id: shortcut]
+        try preferences.save(to: directory)
+        let saved = try XCTUnwrap(Preferences.load(from: directory).commandHotkeys?[id])
+        XCTAssertTrue(saved.matches(keyCode: 46, modifiers: 786_432))
+        XCTAssertFalse(saved.matches(keyCode: 46, modifiers: 262_144))
+        var keyboard = KeyboardPreferences()
+        keyboard.enabled = true
+        keyboard.keyCode = 46
+        keyboard.modifiers = 786_432
+        XCTAssertTrue(saved.conflicts(with: keyboard, guide: nil))
+        keyboard.enabled = false
+        XCTAssertFalse(saved.conflicts(with: keyboard, guide: nil))
+    }
+
+    func testQuickActionOrderPersistsAndIncludesNewDefaults() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+        var preferences = Preferences()
+        preferences.quickActionOrder = QuickActionOrder(
+            groups: QuickActionOrder.moving(
+                "Sound", relativeTo: "Keyboard", after: false,
+                in: ["Keyboard", "Sound"]),
+            commands: [
+                "Sound": QuickActionOrder.moving(
+                    "Sound", relativeTo: "Microphone", after: true,
+                    in: ["Sound", "Microphone"])
+            ])
+        try preferences.save(to: directory)
+        let order = try XCTUnwrap(Preferences.load(from: directory).quickActionOrder)
+        XCTAssertEqual(
+            QuickActionOrder.ordered(["Keyboard", "Sound", "Power"], using: order.groups),
+            ["Sound", "Keyboard", "Power"])
+        XCTAssertEqual(order.commands["Sound"], ["Microphone", "Sound"])
+        XCTAssertEqual(
+            QuickActionOrder.moving(
+                "Keyboard", relativeTo: "Sound", after: false,
+                in: ["Sound", "Microphone"]), ["Sound", "Microphone"])
+    }
+
+    func testHiddenQuickActionsRoundTripThroughTOML() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
+
+        var preferences = Preferences()
+        try preferences.save(to: directory)
+        XCTAssertNil(Preferences.load(from: directory).hiddenQuickActions)
+
+        preferences.hiddenQuickActions = ["Dark Mode", "Keep Awake"]
+        try preferences.save(to: directory)
+        XCTAssertEqual(
+            Preferences.load(from: directory).hiddenQuickActions, ["Dark Mode", "Keep Awake"])
+    }
+
     private func temporaryDirectory() throws -> URL {
         let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
@@ -122,7 +200,7 @@ final class MacBeyondTests: XCTestCase {
         try preferences.save(to: directory)
 
         let restored = Preferences.load(from: directory)
-        XCTAssertEqual(restored.menuActions, [.copyPath, .create, .terminal])
+        XCTAssertEqual(Array(restored.menuActions.prefix(3)), [.copyPath, .create, .terminal])
         XCTAssertFalse(restored.shows(.terminal))
         XCTAssertTrue(restored.shows(.copyPath))
         XCTAssertEqual(restored.terminal, .macOS)

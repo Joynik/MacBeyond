@@ -35,8 +35,8 @@ enum GuideSide: String, CaseIterable, Codable {
     case left, right, either
 }
 
-enum GuideColor: String, CaseIterable, Codable {
-    case green, blue, orange, purple
+enum ShortcutGuideDismissal: String, Codable {
+    case keyRelease, focusLoss
 }
 
 struct ShortcutGuidePreferences: Codable {
@@ -47,7 +47,9 @@ struct ShortcutGuidePreferences: Codable {
     var keyLabel: String?
     var modifiers: Int?
     var holdMilliseconds = 500
-    var color = GuideColor.green
+    var dismissal: ShortcutGuideDismissal?
+
+    var dismissalMode: ShortcutGuideDismissal { dismissal ?? .keyRelease }
 
     var delay: Int { min(max(holdMilliseconds, 200), 1500) }
 

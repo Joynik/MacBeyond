@@ -32,6 +32,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: local.macbeyond.app
         INFOPLIST_FILE: Config/App.plist
+        CODE_SIGN_ENTITLEMENTS: Config/App.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - package: SwiftTOML
@@ -60,12 +61,15 @@ targets:
     sources:
       - Tests
       - Sources/App/CreateItem.swift
+      - Sources/App/CleaningExitGesture.swift
       - Sources/Shared/Presets.swift
       - Sources/Shared/KeyboardPreferences.swift
       - Sources/Shared/ShortcutGuidePreferences.swift
 
 
       - Sources/Shared/FinderRequest.swift
+      - Sources/Shared/FinderClipboard.swift
+      - Sources/App/FinderFileTransfer.swift
     dependencies:
       - package: SwiftTOML
         product: TOML

@@ -1,0 +1,5 @@
+"NSDesktopFolderUsageDescription" = "Програмі MacBeyond потрібен доступ до Робочого столу, щоб створювати на ньому файли та папки.";
+"NSDocumentsFolderUsageDescription" = "Програмі MacBeyond потрібен доступ до папки «Документи», щоб створювати в ній файли та папки.";
+"NSDownloadsFolderUsageDescription" = "Програмі MacBeyond потрібен доступ до папки «Викачане», щоб створювати в ній файли та папки.";
+"NSRemovableVolumesUsageDescription" = "Програмі MacBeyond потрібен доступ до зовнішніх дисків, щоб створювати на них файли та папки.";
+"NSAppleEventsUsageDescription" = "MacBeyond використовує Finder і System Events, щоб спорожняти Смітник і змінювати вигляд macOS.";
