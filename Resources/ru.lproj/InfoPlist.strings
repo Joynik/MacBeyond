@@ -1,0 +1,4 @@
+"NSDesktopFolderUsageDescription" = "MacBeyond нужен доступ, чтобы создавать файлы и папки на Рабочем столе.";
+"NSDocumentsFolderUsageDescription" = "MacBeyond нужен доступ, чтобы создавать файлы и папки в «Документах».";
+"NSDownloadsFolderUsageDescription" = "MacBeyond нужен доступ, чтобы создавать файлы и папки в «Загрузках».";
+"NSRemovableVolumesUsageDescription" = "MacBeyond нужен доступ, чтобы создавать файлы и папки на внешних дисках.";

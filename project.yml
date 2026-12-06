@@ -1,0 +1,83 @@
+name: MacBeyond
+options:
+  deploymentTarget:
+    macOS: "27.0"
+  developmentLanguage: en
+packages:
+  SwiftTOML:
+    url: https://github.com/mattt/swift-toml.git
+    exactVersion: 2.3.1
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    ARCHS: arm64
+    CONFIGURATION_BUILD_DIR: "$(SRCROOT)/Build/$(CONFIGURATION)"
+    SWIFT_VERSION: "5.0"
+    SWIFT_INCLUDE_PATHS: "$(inherited) $(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)"
+    CODE_SIGN_STYLE: Manual
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 0.1.0
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  MacBeyond:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/App
+      - Sources/Shared
+      - Resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.macbeyond.app
+        INFOPLIST_FILE: Config/App.plist
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    dependencies:
+      - package: SwiftTOML
+        product: TOML
+      - target: MacBeyondFinder
+        embed: true
+  MacBeyondFinder:
+    type: app-extension
+    platform: macOS
+    sources:
+      - Sources/Finder
+      - Sources/Shared
+      - Resources
+    dependencies:
+      - package: SwiftTOML
+        product: TOML
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.macbeyond.app.finder
+        INFOPLIST_FILE: Config/Finder.plist
+        CODE_SIGN_ENTITLEMENTS: Config/Finder.entitlements
+        SKIP_INSTALL: YES
+  MacBeyondTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+      - Sources/App/CreateItem.swift
+      - Sources/Shared/Presets.swift
+      - Sources/Shared/KeyboardPreferences.swift
+      - Sources/Shared/ShortcutGuidePreferences.swift
+
+
+      - Sources/Shared/FinderRequest.swift
+    dependencies:
+      - package: SwiftTOML
+        product: TOML
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.macbeyond.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  MacBeyond:
+    build:
+      targets:
+        MacBeyond: all
+    test:
+      targets:
+        - MacBeyondTests

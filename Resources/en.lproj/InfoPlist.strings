@@ -1,0 +1,4 @@
+"NSDesktopFolderUsageDescription" = "MacBeyond needs access to create files and folders on your Desktop.";
+"NSDocumentsFolderUsageDescription" = "MacBeyond needs access to create files and folders in Documents.";
+"NSDownloadsFolderUsageDescription" = "MacBeyond needs access to create files and folders in Downloads.";
+"NSRemovableVolumesUsageDescription" = "MacBeyond needs access to create files and folders on external disks.";
