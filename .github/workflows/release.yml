@@ -44,7 +44,7 @@ jobs:
             gh release create "$VERSION" --verify-tag --draft --title "MacBeyond $VERSION" --generate-notes
           fi
           gh release upload "$VERSION" \
-            "dist/MacBeyond-$VERSION-macos-arm64.zip" dist/SHA256SUMS --clobber
+            "dist/MacBeyond-$VERSION-macos-arm64.dmg" --clobber
           gh release edit "$VERSION" --draft=false
 
   update-tap:
@@ -55,10 +55,28 @@ jobs:
       group: macbeyond-homebrew-tap
       cancel-in-progress: false
     steps:
+      - name: Check tap deploy key
+        env:
+          TAP_SSH_KEY: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
+        run: |
+          if [[ -z "$TAP_SSH_KEY" ]]; then
+            echo 'Set HOMEBREW_TAP_SSH_KEY to a deploy key with write access to Joynik/homebrew-tap.' >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          path: source
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: Joynik/homebrew-tap
+          ref: main
+          path: tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_SSH_KEY }}
       - name: Update the Homebrew cask
+        working-directory: tap
         env:
-          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-        run: bash .github/scripts/update-tap.sh
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: bash ../source/.github/scripts/update-tap.sh

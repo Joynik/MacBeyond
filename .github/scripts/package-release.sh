@@ -16,7 +16,10 @@ codesign --force --sign - --entitlements Config/Finder.entitlements "$extension"
 codesign --force --sign - --entitlements Config/App.entitlements "$app"
 codesign --verify --deep --strict "$app"
 
-archive="MacBeyond-$VERSION-macos-arm64.zip"
+image="MacBeyond-$VERSION-macos-arm64.dmg"
+staging_dir=$(mktemp -d)
+trap 'rm -rf "$staging_dir"' EXIT
+ditto "$app" "$staging_dir/MacBeyond.app"
+ln -s /Applications "$staging_dir/Applications"
 mkdir -p dist
-ditto -c -k --keepParent "$app" "dist/$archive"
-(cd dist && shasum -a 256 "$archive" > SHA256SUMS && shasum -a 256 -c SHA256SUMS)
+hdiutil create -ov -volname MacBeyond -srcfolder "$staging_dir" -format UDZO "dist/$image"
