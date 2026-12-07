@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.1.1 — 2026-12-07
+
+### Changed
+
+- Distribute MacBeyond as a DMG with an Applications shortcut.
+
 ## 0.1.0 — 2026-12-06
 
 ### Fixed
