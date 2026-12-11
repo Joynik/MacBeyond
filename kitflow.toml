@@ -7,7 +7,7 @@ components = ["swift", "swiftlint", "rumdl", "swift-tests", "env-example", "agen
 excluded = []
 
 [state]
-seeded_mise_keys = [["env", "PROJECT_SWIFT_DIRECTORY"], ["env", "SWIFT_BACKEND"], ["env", "XCODE_DESTINATION"], ["env", "XCODE_PROJECT"], ["env", "XCODE_SCHEME"], ["env", "_", "file"], ["settings", "task", "quiet"], ["settings", "task", "run_auto_install"], ["vars", "swift_backend"], ["vars", "swift_directory"], ["vars", "xcode_destination"], ["vars", "xcode_project"], ["vars", "xcode_scheme"]]
+seeded_mise_keys = [["env", "PROJECT_SWIFT_DIRECTORY"], ["env", "SWIFT_BACKEND"], ["env", "XCODE_DESTINATION"], ["env", "XCODE_PROJECT"], ["env", "XCODE_SCHEME"], ["env", "_", "file"], ["settings", "task", "quiet"], ["settings", "task", "run_auto_install"], ["task_config", "shell"], ["vars", "swift_backend"], ["vars", "swift_directory"], ["vars", "xcode_destination"], ["vars", "xcode_project"], ["vars", "xcode_scheme"]]
 
 [state.artifacts.readme]
 path = "README.md"
@@ -184,5 +184,11 @@ key = "_swift"
 sha256 = "131a8663997640883bc547830ecc4134840d2aa71b029c0379135c6fc4215200"
 once = false
 
+[state.artifacts."defaults.task-shell"]
+path = "mise.toml"
+kind = "defaults"
+key = ""
+sha256 = "82b747009d13fd4229b2efae15b398bec1a11f60e76951e7aeb8fb8a23cf4268"
+once = true
 [source]
 kind = "user-box"

@@ -207,3 +207,6 @@ esac
 )
 '''
 # kitflow:end task._swift
+
+[task_config]
+shell = "sh -o errexit -c"
