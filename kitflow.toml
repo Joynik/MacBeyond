@@ -1,6 +1,6 @@
 schema = 1
 migrated_box_version = 1
-box_version = 11
+box_version = 14
 
 [selection]
 components = ["swift", "swiftlint", "rumdl", "swift-tests", "env-example", "agents"]
