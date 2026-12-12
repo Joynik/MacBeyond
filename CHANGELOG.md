@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+## 0.1.2 — 2026-12-12
+
+### Fixed
+
+- Expire Finder requests after a minute, retry temporary read failures and preserve newer clipboard
+  contents during checksum calculation.
+- Reject conflicting keyboard shortcuts and pass hidden Finder commands through to Finder.
+- Check all audio channels before reporting mute and remember fallback volume levels across
+  launches.
+- Avoid blocking the menu during disk operations and report window management failures.
+- Limit visible notification cleanup to visible items and clarify the English Finder shortcut help.
+- Refresh system controls when menus open and check folder access without loading directory
+  listings.
+
 ## 0.1.1 — 2026-12-07
 
 ### Changed
