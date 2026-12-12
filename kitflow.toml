@@ -4,10 +4,11 @@ box_version = 14
 
 [selection]
 components = ["swift", "swiftlint", "rumdl", "swift-tests", "env-example", "agents"]
-excluded = []
+excluded = [".env.example"]
 
 [state]
 seeded_mise_keys = [["env", "PROJECT_SWIFT_DIRECTORY"], ["env", "SWIFT_BACKEND"], ["env", "XCODE_DESTINATION"], ["env", "XCODE_PROJECT"], ["env", "XCODE_SCHEME"], ["env", "_", "file"], ["settings", "task", "quiet"], ["settings", "task", "run_auto_install"], ["task_config", "shell"], ["vars", "swift_backend"], ["vars", "swift_directory"], ["vars", "xcode_destination"], ["vars", "xcode_project"], ["vars", "xcode_scheme"]]
+excluded_paths = [".env.example"]
 
 [state.artifacts.readme]
 path = "README.md"
@@ -28,13 +29,6 @@ path = ".gitignore"
 kind = "block"
 key = ""
 sha256 = "9483a40ad692667a938e9c1ec152c16d94747391201d1691dd1ec162952fb523"
-once = false
-
-[state.artifacts.env-example]
-path = ".env.example"
-kind = "file"
-key = ""
-sha256 = "d44da00810553a24c62a606df2e1315efa7524b5a7a31060bcc99cc5e4cd02c4"
 once = false
 
 [state.artifacts.swiftlint]

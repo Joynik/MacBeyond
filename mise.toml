@@ -13,9 +13,9 @@ XCODE_DESTINATION = "{{ env.XCODE_DESTINATION | default(value=vars.xcode_destina
 [vars]
 swift_directory = "."
 # Choose swiftpm or xcode; Xcode also requires project, scheme and destination.
-swift_backend = "swiftpm"
-xcode_project = ""
-xcode_scheme = ""
+swift_backend = "xcode"
+xcode_project = "MacBeyond.xcodeproj"
+xcode_scheme = "MacBeyond"
 xcode_destination = "platform=macOS"
 
 
