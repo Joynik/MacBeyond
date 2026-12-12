@@ -243,3 +243,117 @@ final class MacBeyondTests: XCTestCase {
         XCTAssertEqual(saved.presets.map(\.id), Preset.defaults.map(\.id))
     }
 }
+
+extension MacBeyondTests {
+    func testRequestExpiresAndCannotReplay() throws {
+        let folder = try temporaryDirectory()
+        let file = folder.appending(path: "request.json")
+        let payload = try JSONEncoder().encode(FinderRequest(presetID: "txt", folder: folder))
+        try payload.write(to: file)
+        XCTAssertEqual(try FinderRequest.consume(file)?.presetID, "txt")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try payload.write(to: file)
+        XCTAssertNil(try FinderRequest.consume(file, now: Date().addingTimeInterval(65)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        try Data("bad".utf8).write(to: file)
+        XCTAssertNil(try FinderRequest.consume(file))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    func testTemporaryReadFailureRetriesAndStops() async throws {
+        var calls = 0
+        let folder = try temporaryDirectory()
+        let request = try await FinderRequest.readWithRetry {
+            calls += 1
+            if calls == 1 { throw CocoaError(.fileReadUnknown) }
+            return FinderRequest(presetID: "txt", folder: folder)
+        }
+        XCTAssertEqual(request?.presetID, "txt")
+        XCTAssertEqual(calls, 2)
+        calls = 0
+        do {
+            _ = try await FinderRequest.readWithRetry {
+                calls += 1
+                throw CocoaError(.fileReadUnknown)
+            }
+            XCTFail("Expected a persistent error")
+        } catch {
+            XCTAssertEqual(calls, 3)
+        }
+    }
+
+    func testExistingCommandBlocksKeyboardAndGuideAssignments() {
+        var preferences = Preferences()
+        preferences.commandHotkeys = [
+            "finder.cut": CommandHotkey(keyCode: 7, modifiers: 8, label: "X")
+        ]
+        preferences.keyboard = KeyboardPreferences(enabled: true, keyCode: 7, modifiers: 8)
+        XCTAssertTrue(preferences.hasShortcutConflict())
+        preferences.keyboard?.enabled = false
+        XCTAssertFalse(preferences.hasShortcutConflict())
+        preferences.shortcutGuide = ShortcutGuidePreferences(
+            enabled: true, keyCode: 7, modifiers: 8)
+        XCTAssertTrue(preferences.hasShortcutConflict())
+        preferences.shortcutGuide?.modifiers = 4
+        XCTAssertFalse(preferences.hasShortcutConflict())
+        preferences.keyboard?.enabled = true
+        preferences.keyboard?.modifiers = 4
+        XCTAssertTrue(preferences.hasShortcutConflict())
+    }
+
+    func testAudioControlsRequireFullCoverage() {
+        XCTAssertEqual(AudioControls.elements(count: 8) { $0 != 0 }, Array(1...8))
+        XCTAssertTrue(AudioControls.elements(count: 8) { (1...2).contains($0) }.isEmpty)
+        XCTAssertEqual(AudioControls.elements(count: 8) { _ in true }, [0])
+        XCTAssertTrue(AudioControls.elements(count: 0) { _ in false }.isEmpty)
+    }
+
+    func testVolumeBackupSurvivesRecreationAndSeparatesDevices() throws {
+        let name = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        VolumeBackup(uid: "a", input: true, defaults: defaults).save([0.3, 0.8])
+        let restored = VolumeBackup(uid: "a", input: true, defaults: defaults)
+        XCTAssertEqual(restored.load(count: 2), [0.3, 0.8])
+        XCTAssertNil(restored.load(count: 3))
+        XCTAssertNil(VolumeBackup(uid: "b", input: true, defaults: defaults).load(count: 2))
+        XCTAssertNil(VolumeBackup(uid: "a", input: false, defaults: defaults).load(count: 2))
+        restored.clear()
+        XCTAssertNil(restored.load(count: 2))
+    }
+}
+
+extension MacBeyondTests {
+    func testCommandOutputAndTimeout() async throws {
+        let data = try await SystemCommand.run("/bin/echo", ["done"], capture: true)
+        XCTAssertEqual(String(bytes: data, encoding: .utf8), "done\n")
+        do {
+            try await SystemCommand.run("/bin/sleep", ["5"], timeoutAfter: .milliseconds(100))
+            XCTFail("Expected the timeout to terminate sleep")
+        } catch let error as CocoaError {
+            XCTAssertEqual(error.code, .executableLoad)
+        }
+    }
+}
+
+extension MacBeyondTests {
+    func testLocalizationKeysAndHelpText() throws {
+        let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().appending(path: "Resources")
+        var expected: Set<String>?
+        for locale in ["en", "ru", "uk"] {
+            let file = resources.appending(path: "\(locale).lproj/Localizable.strings")
+            let table = try XCTUnwrap(
+                PropertyListSerialization.propertyList(
+                    from: Data(contentsOf: file), format: nil) as? [String: String])
+            let keys = Set(table.keys)
+            if let expected { XCTAssertEqual(keys, expected, locale) }
+            expected = keys
+            XCTAssertNotNil(table["Finder Hotkeys Help"])
+            for (key, text) in table {
+                XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, key)
+                if key.lowercased().hasSuffix("help") { XCTAssertNotEqual(key, text, locale) }
+            }
+        }
+    }
+}

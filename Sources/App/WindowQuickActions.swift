@@ -19,7 +19,8 @@ enum WindowQuickActions {
         case .minimizeAll, .minimizeOthers, .restore, .minimizeActive:
             guard AXIsProcessTrusted() else { throw QuickActionError.accessibility }
             let targets = selectedApps(apps, action: action, active: active)
-            for app in targets { minimizeWindows(of: app, minimized: action != .restore) }
+            let results = targets.map { minimizeWindows(of: $0, minimized: action != .restore) }
+            if results.contains(false) { throw QuickActionError.failed }
         default: break
         }
     }
@@ -36,7 +37,7 @@ enum WindowQuickActions {
         }
     }
 
-    private static func minimizeWindows(of app: NSRunningApplication, minimized: Bool) {
+    private static func minimizeWindows(of app: NSRunningApplication, minimized: Bool) -> Bool {
         let element = AXUIElementCreateApplication(app.processIdentifier)
         AXUIElementSetMessagingTimeout(element, 0.15)
         var value: CFTypeRef?
@@ -44,11 +45,23 @@ enum WindowQuickActions {
             AXUIElementCopyAttributeValue(element, kAXWindowsAttribute as CFString, &value)
                 == .success,
             let windows = value as? [AXUIElement]
-        else { return }
+        else { return false }
+        var success = true
         for window in windows {
-            AXUIElementSetAttributeValue(
+            var writable = DarwinBoolean(false)
+            let attribute = kAXMinimizedAttribute as CFString
+            let status = AXUIElementIsAttributeSettable(window, attribute, &writable)
+            if status == .attributeUnsupported || status == .invalidUIElement { continue }
+            guard status == .success else {
+                success = false
+                continue
+            }
+            guard writable.boolValue else { continue }
+            let result = AXUIElementSetAttributeValue(
                 window, kAXMinimizedAttribute as CFString,
                 minimized ? kCFBooleanTrue : kCFBooleanFalse)
+            if result != .success && result != .invalidUIElement { success = false }
         }
+        return success
     }
 }

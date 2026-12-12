@@ -76,3 +76,16 @@ final class FinderFileTransferTests: XCTestCase {
         XCTAssertFalse(item.sourceMatches)
     }
 }
+
+extension FinderFileTransferTests {
+    func testDelayedChecksumPreservesNewClipboardContents() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let revision = board.changeCount
+        try FinderClipboardItem.copyText("newer", to: board)
+        try FinderClipboardItem.copyText("checksum", ifUnchanged: revision, to: board)
+        XCTAssertEqual(board.string(forType: .string), "newer")
+        try FinderClipboardItem.copyText("checksum", ifUnchanged: board.changeCount, to: board)
+        XCTAssertEqual(board.string(forType: .string), "checksum")
+    }
+}

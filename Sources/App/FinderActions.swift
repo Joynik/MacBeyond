@@ -106,24 +106,29 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         }
     }
 
+    private var pending = Set<URL>()
+
     private func handleRequests() {
-        let manager = FileManager.default
-        guard
-            let files = try? manager.contentsOfDirectory(
-                at: FinderRequest.directory,
-                includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey],
-                options: [.skipsHiddenFiles]
-            )
-        else { return }
-        for file in files where file.pathExtension == "json" {
-            let attributes = try? file.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey])
-            let data =
-                attributes?.isRegularFile == true && (attributes?.fileSize ?? 0) <= 16_384
-                ? try? Data(contentsOf: file) : nil
-            guard (try? manager.removeItem(at: file)) != nil else { continue }
-            guard let data, let request = try? JSONDecoder().decode(FinderRequest.self, from: data)
-            else { continue }
-            handle(request)
+        do {
+            let files = try FileManager.default.contentsOfDirectory(
+                at: FinderRequest.directory, includingPropertiesForKeys: nil,
+                options: [.skipsHiddenFiles])
+            for file in files where file.pathExtension == "json" && pending.insert(file).inserted {
+                Task {
+                    defer { pending.remove(file) }
+                    do {
+                        if let request = try await FinderRequest.readWithRetry({
+                            try FinderRequest.consume(file)
+                        }) {
+                            handle(request)
+                        }
+                    } catch {
+                        presentError(error, title: "Could Not Perform Finder Action")
+                    }
+                }
+            }
+        } catch {
+            presentError(error, title: "Could Not Perform Finder Action")
         }
     }
 

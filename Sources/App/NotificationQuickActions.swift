@@ -90,7 +90,7 @@ enum NotificationQuickActions {
     ) -> [AXUIElement] {
         guard depth < 12 else { return [] }
         let children =
-            (value(root, attribute) as? [AXUIElement]) ?? elements(root, kAXChildrenAttribute)
+            elements(root, attribute)
         return [root] + children.flatMap { descendants($0, attribute: attribute, depth: depth + 1) }
     }
 

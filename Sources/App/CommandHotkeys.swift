@@ -23,13 +23,31 @@ struct HotkeyCommand: Identifiable {
 
 @MainActor @Observable
 final class CommandHotkeys {
-    private(set) var assignments = Preferences.load().commandHotkeys ?? [:]
+    private(set) var assignments: [String: CommandHotkey] = [:]
+    private var visible = Set<FinderMenuAction>()
+    private var observer: NSObjectProtocol?
+
+    init() {
+        refresh(Preferences.load())
+        observer = NotificationCenter.default.addObserver(
+            forName: Preferences.didSave, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let preferences = note.object as? Preferences else { return }
+            MainActor.assumeIsolated { self?.refresh(preferences) }
+        }
+    }
+
+    private func refresh(_ preferences: Preferences) {
+        assignments = preferences.commandHotkeys ?? [:]
+        visible = Set(FinderMenuAction.allCases.filter { preferences.shows($0) })
+    }
 
     func command(for event: CGEvent, keyboard: KeyboardSwitcher) -> HotkeyCommand? {
         let mask = KeyboardSwitcher.shortcutModifiers.rawValue
         let flags = Int(event.flags.rawValue & UInt64(mask))
         let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
         return HotkeyCommand.all.first { command in
+            if let action = command.finderAction, !visible.contains(action) { return false }
             guard let shortcut = assignments[command.id],
                 shortcut.matches(keyCode: code, modifiers: flags)
             else { return false }
@@ -46,7 +64,6 @@ final class CommandHotkeys {
         updated[command.id] = shortcut
         preferences.commandHotkeys = updated
         try preferences.save()
-        assignments = updated
     }
 
     private func conflicts(

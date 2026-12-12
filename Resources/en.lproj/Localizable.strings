@@ -192,6 +192,6 @@
 "Open Activity Monitor" = "Open Activity Monitor";
 "Hotkeys" = "Hotkeys";
 "Hotkeys Require Accessibility" = "Hotkeys Require Accessibility";
-"Finder Hotkeys Help" = "Finder Hotkeys Help";
+"Finder Hotkeys Help" = "These shortcuts work in Finder windows. macOS may ask for permission to control Finder on first use.";
 "Remove Shortcut" = "Remove Shortcut";
 "Shortcut Already in Use" = "Shortcut Already in Use";

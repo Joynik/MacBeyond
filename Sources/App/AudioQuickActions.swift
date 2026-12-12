@@ -5,6 +5,10 @@ import Foundation
 enum AudioQuickActions {
     static func state(input: Bool) -> Bool? {
         guard let device = device(input: input) else { return nil }
+        return state(device: device, input: input)
+    }
+
+    private static func state(device: AudioDeviceID, input: Bool) -> Bool? {
         let scope = input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput
         let mute = addresses(kAudioDevicePropertyMute, scope: scope, on: device)
         if !mute.isEmpty {
@@ -17,35 +21,36 @@ enum AudioQuickActions {
             ? values.allSatisfy { $0 == 0 } : nil
     }
 
-    private struct Endpoint: Hashable {
-        let device: AudioDeviceID
-        let input: Bool
-    }
-
-    private static var savedVolumes: [Endpoint: [Float32]] = [:]
-
-    static func toggle(input: Bool) throws {
-        guard let device = device(input: input), let muted = state(input: input) else {
+    static func toggle(input: Bool) async throws {
+        guard let device = device(input: input), let muted = state(device: device, input: input)
+        else {
             throw QuickActionError.unavailable
         }
         let scope = input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput
         let mute = addresses(kAudioDevicePropertyMute, scope: scope, on: device)
         if !mute.isEmpty {
             for address in mute { try write(device, address, value: UInt32(muted ? 0 : 1)) }
+            try await verify(device, input: input, muted: !muted)
             return
         }
         let volumes = addresses(kAudioDevicePropertyVolumeScalar, scope: scope, on: device)
-        let endpoint = Endpoint(device: device, input: input)
+        guard !volumes.isEmpty, let uid = identifier(device) else {
+            throw QuickActionError.unavailable
+        }
+        let backup = VolumeBackup(uid: uid, input: input)
         if muted {
-            let saved = savedVolumes[endpoint] ?? []
-            guard saved.count == volumes.count else { throw QuickActionError.unavailable }
+            guard let saved = backup.load(count: volumes.count) else {
+                throw QuickActionError.unavailable
+            }
             for (address, value) in zip(volumes, saved) { try write(device, address, value: value) }
-            savedVolumes.removeValue(forKey: endpoint)
+            try await verify(device, input: input, muted: false)
+            backup.clear()
         } else {
             let saved = volumes.compactMap { read(device, $0, initial: Float32(0)) }
             guard saved.count == volumes.count else { throw QuickActionError.failed }
-            savedVolumes[endpoint] = saved
+            backup.save(saved)
             for address in volumes { try write(device, address, value: Float32(0)) }
+            try await verify(device, input: input, muted: true)
         }
     }
 
@@ -67,12 +72,54 @@ enum AudioQuickActions {
         _ selector: AudioObjectPropertySelector, scope: AudioObjectPropertyScope,
         on device: AudioDeviceID
     ) -> [AudioObjectPropertyAddress] {
-        let candidates = (0...2).compactMap { channel -> AudioObjectPropertyAddress? in
-            var address = AudioObjectPropertyAddress(
-                mSelector: selector, mScope: scope, mElement: UInt32(channel))
-            return AudioObjectHasProperty(device, &address) ? address : nil
+        var address = AudioObjectPropertyAddress(
+            mSelector: selector, mScope: scope, mElement: 0)
+        if AudioObjectHasProperty(device, &address) { return [address] }
+        let elements = AudioControls.elements(count: channelCount(device, scope: scope)) {
+            address.mElement = $0
+            return AudioObjectHasProperty(device, &address)
         }
-        return candidates.first?.mElement == 0 ? Array(candidates.prefix(1)) : candidates
+        return elements.map {
+            AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: $0)
+        }
+    }
+
+    private static func channelCount(
+        _ device: AudioDeviceID, scope: AudioObjectPropertyScope
+    ) -> UInt32 {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyStreamConfiguration, mScope: scope, mElement: 0)
+        var size: UInt32 = 0
+        guard AudioObjectGetPropertyDataSize(device, &address, 0, nil, &size) == noErr,
+            size >= MemoryLayout<UInt32>.size
+        else { return 0 }
+        let buffer = UnsafeMutableRawPointer.allocate(
+            byteCount: Int(size), alignment: MemoryLayout<AudioBufferList>.alignment)
+        defer { buffer.deallocate() }
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, buffer) == noErr
+        else { return 0 }
+        let list = buffer.assumingMemoryBound(to: AudioBufferList.self)
+        return UnsafeMutableAudioBufferListPointer(list).reduce(0) { $0 + $1.mNumberChannels }
+    }
+
+    private static func identifier(_ device: AudioDeviceID) -> String? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioDevicePropertyDeviceUID, mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: 0)
+        var uid: Unmanaged<CFString>?
+        var size = UInt32(MemoryLayout.size(ofValue: uid))
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &uid) == noErr,
+            let uid
+        else { return nil }
+        return uid.takeRetainedValue() as String
+    }
+
+    private static func verify(_ device: AudioDeviceID, input: Bool, muted: Bool) async throws {
+        for _ in 0..<10 {
+            if state(device: device, input: input) == muted { return }
+            try await Task.sleep(for: .milliseconds(30))
+        }
+        throw QuickActionError.failed
     }
 
     private static func read<T>(

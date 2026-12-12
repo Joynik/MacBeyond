@@ -124,6 +124,7 @@ final class QuickActions {
     private var assertion: IOPMAssertionID = 0
     private var isExecuting = false
     private var previousApp: NSRunningApplication?
+    private var menuObserver: NSObjectProtocol?
     private var observer: NSObjectProtocol?
 
     init() {
@@ -132,13 +133,12 @@ final class QuickActions {
         order = (preferences.quickActionOrder ?? QuickActionOrder()).withSeparateWindowGroups()
         previousApp = NSWorkspace.shared.frontmostApplication
         refreshSystemStates()
-        let timer = Timer(timeInterval: 3, repeats: true) { [weak self] timer in
-            MainActor.assumeIsolated {
-                guard let self else { return timer.invalidate() }
-                self.refreshSystemStates()
-            }
+        menuObserver = NotificationCenter.default.addObserver(
+            forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+        ) { [weak self] note in
+            guard let menu = note.object as? NSMenu, menu.supermenu == nil else { return }
+            MainActor.assumeIsolated { self?.refreshSystemStates() }
         }
-        RunLoop.main.add(timer, forMode: .common)
         observer = NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
         ) { [weak self] notification in

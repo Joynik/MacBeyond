@@ -61,6 +61,8 @@ targets:
     sources:
       - Tests
       - Sources/App/CreateItem.swift
+      - Sources/App/AudioControls.swift
+      - Sources/App/SystemCommand.swift
       - Sources/App/CleaningExitGesture.swift
       - Sources/Shared/Presets.swift
       - Sources/Shared/KeyboardPreferences.swift

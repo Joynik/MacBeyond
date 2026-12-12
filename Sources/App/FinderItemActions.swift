@@ -10,11 +10,11 @@ final class FinderItemActions {
         switch command {
         case .copyName:
             let folder = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory
-            try copyText(
+            try FinderClipboardItem.copyText(
                 folder == true
                     ? url.lastPathComponent : url.deletingPathExtension().lastPathComponent)
         case .copyFullName:
-            try copyText(url.lastPathComponent)
+            try FinderClipboardItem.copyText(url.lastPathComponent)
         case .cut:
             try prepare(.cut, source: url)
             refreshShortcut()
@@ -23,10 +23,11 @@ final class FinderItemActions {
         case .moveTo, .copyTo:
             try await transfer(url, move: command == .moveTo)
         case .copySHA256:
+            let revision = NSPasteboard.general.changeCount
             let result = try await Task.detached(priority: .userInitiated) {
                 try FinderFileTransfer.sha256(url)
             }.value
-            try copyText(result)
+            try FinderClipboardItem.copyText(result, ifUnchanged: revision)
         case .paste, .pasteSymbolicLink:
             try await paste(command == .paste ? .cut : .symbolicLink, in: url)
         }
@@ -35,14 +36,6 @@ final class FinderItemActions {
     private func prepare(_ kind: FinderClipboardKind, source: URL) throws {
         _ = try FinderFileTransfer.localDirectory(source.deletingLastPathComponent())
         try FinderClipboardItem(kind, source: source).write()
-    }
-
-    private func copyText(_ value: String) throws {
-        let clipboard = NSPasteboard.general
-        clipboard.clearContents()
-        guard clipboard.setString(value, forType: .string) else {
-            throw CocoaError(.fileWriteUnknown)
-        }
     }
 
     private func transfer(_ source: URL, move: Bool) async throws {

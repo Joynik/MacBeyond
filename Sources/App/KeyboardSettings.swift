@@ -212,6 +212,10 @@ struct KeyboardSettings: View {
         var keyboard = preferences.keyboard ?? KeyboardPreferences()
         update(&keyboard)
         preferences.keyboard = keyboard
+        guard !preferences.hasShortcutConflict() else {
+            saveError = language.text("Shortcut Already in Use")
+            return
+        }
         do {
             try preferences.save()
             switcher.configure(keyboard)
@@ -321,6 +325,10 @@ extension KeyboardSettings {
         var guide = preferences.shortcutGuide ?? ShortcutGuidePreferences()
         update(&guide)
         preferences.shortcutGuide = guide
+        guard !preferences.hasShortcutConflict() else {
+            saveError = language.text("Shortcut Already in Use")
+            return
+        }
         do {
             try preferences.save()
             switcher.configureGuide(guide)

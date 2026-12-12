@@ -39,6 +39,16 @@ struct FinderClipboardItem: Codable {
         return info.st_dev == device && info.st_ino == inode
     }
 
+    static func copyText(
+        _ value: String, ifUnchanged revision: Int? = nil, to board: NSPasteboard = .general
+    ) throws {
+        if let revision, board.changeCount != revision { return }
+        board.clearContents()
+        guard board.setString(value, forType: .string) else {
+            throw CocoaError(.fileWriteUnknown)
+        }
+    }
+
     func write(to board: NSPasteboard = .general) throws {
         let item = NSPasteboardItem()
         let payload = try JSONEncoder().encode(self)

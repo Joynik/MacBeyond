@@ -13,6 +13,7 @@
 		0DC32A00CD576EC2CE6DE143 /* FinderSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = D644E435D2B1E7CA3A26A2C7 /* FinderSettings.swift */; };
 		0F105C4DFBC2233BD46E2CDA /* Lucide-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 32CED6E9B25918CAD7FA8D5C /* Lucide-LICENSE.txt */; };
 		129D6CBFE60F724017BD8E13 /* folder-plus.svg in Resources */ = {isa = PBXBuildFile; fileRef = C7821856ACCEAE0B7C736B78 /* folder-plus.svg */; };
+		13EAF549E1136C63BA7BD76D /* AudioControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEECD510E902E18B6AAF37E /* AudioControls.swift */; };
 		14F255283153FCD01A2735F9 /* file-text.svg in Resources */ = {isa = PBXBuildFile; fileRef = 00049ECE18A8A2588FE70FBF /* file-text.svg */; };
 		1593EE30A807CD3CA35793FF /* PresetInsertion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CE6F10BAA7C8BCC6517AEF6 /* PresetInsertion.swift */; };
 		1F1F2F99C97019C008E89FF6 /* TerminalLauncher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */; };
@@ -30,6 +31,7 @@
 		64F8C77BDD3F91D82D85A4C9 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = C939A9CC7B51C0E5246D7528 /* Localizable.strings */; };
 		6542DD282C1CAE44A682AA44 /* AppAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B82320EE1584B78EC718EED1 /* AppAssets.xcassets */; };
 		675377CB39BAA59E2D6316D2 /* CleaningMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E2987768D9BC00FDACD8DD8 /* CleaningMode.swift */; };
+		67BFE6E688C58E1CB2E772C0 /* SystemCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13DC052A447AACF5262C7143 /* SystemCommand.swift */; };
 		69273422DD9931BC5EA429DE /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 15242492B4AC388575654BCC /* InfoPlist.strings */; };
 		69E6DCE4EC1683417706EE40 /* CleaningExitGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BA57DCA251C0F2F614E9B9 /* CleaningExitGestureTests.swift */; };
 		6DC70CCD44B845F0AAFF3664 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF58958CAC6BAD1CC00C0B14 /* Presets.swift */; };
@@ -57,6 +59,7 @@
 		9C10B55983A16934FABE43F5 /* ShortcutGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52CA4AE923D914F6CDEAFFFB /* ShortcutGuide.swift */; };
 		9D22863CF62D39C6D8CFDC30 /* file.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0BD7976B826D912898BC9C06 /* file.svg */; };
 		9F5EAF96B1A4518D54B91402 /* KeyboardTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B235B3F4536DDA2C904E1E09 /* KeyboardTests.swift */; };
+		A0FB1B50A3325301E027ED19 /* SystemCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13DC052A447AACF5262C7143 /* SystemCommand.swift */; };
 		A2D278108A23580573E9F3CD /* FinderFileTransferTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C96E8D8AA67D3601D15C3D83 /* FinderFileTransferTests.swift */; };
 		A6B6105EB0CFB39FD1D57284 /* FinderRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D53B487751BB03751F5A55 /* FinderRequest.swift */; };
 		A834BE59334BE4B5FA94BFD0 /* file-text.svg in Resources */ = {isa = PBXBuildFile; fileRef = 00049ECE18A8A2588FE70FBF /* file-text.svg */; };
@@ -81,6 +84,7 @@
 		EC73E3EB289F6F4C8F81FE52 /* MacBeyondTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C9C40470167E3FAFBCEE614 /* MacBeyondTests.swift */; };
 		F43DEBABC0F3CCB65BC9CAD3 /* file-plus.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0A2CD7B025453B51DD896F0B /* file-plus.svg */; };
 		F47647F49E9A2B23D3A57A59 /* Lucide-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 32CED6E9B25918CAD7FA8D5C /* Lucide-LICENSE.txt */; };
+		F91797B529EA54AB57037D13 /* AudioControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDEECD510E902E18B6AAF37E /* AudioControls.swift */; };
 		FBE5DD6A19AD12FE5B4FEF8B /* SettingsWindowDock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82130B907A7960EC573B7AA7 /* SettingsWindowDock.swift */; };
 		FCAA985DBAA9EF7376910D16 /* file-plus.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0A2CD7B025453B51DD896F0B /* file-plus.svg */; };
 		FD5221351BC9BE7E033DA152 /* TOML in Frameworks */ = {isa = PBXBuildFile; productRef = EE25F4BAE2F49B8624B52CA2 /* TOML */; };
@@ -118,6 +122,7 @@
 		0BD7976B826D912898BC9C06 /* file.svg */ = {isa = PBXFileReference; path = file.svg; sourceTree = "<group>"; };
 		0CE6F10BAA7C8BCC6517AEF6 /* PresetInsertion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PresetInsertion.swift; sourceTree = "<group>"; };
 		0D6E54D02CA5CC59B261C6ED /* FinderItemActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderItemActions.swift; sourceTree = "<group>"; };
+		13DC052A447AACF5262C7143 /* SystemCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemCommand.swift; sourceTree = "<group>"; };
 		1C9C40470167E3FAFBCEE614 /* MacBeyondTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBeyondTests.swift; sourceTree = "<group>"; };
 		2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLauncher.swift; sourceTree = "<group>"; };
 		32CED6E9B25918CAD7FA8D5C /* Lucide-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "Lucide-LICENSE.txt"; sourceTree = "<group>"; };
@@ -167,6 +172,7 @@
 		F456269A1340270CEB5AE92F /* SystemQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemQuickActions.swift; sourceTree = "<group>"; };
 		F5316A73D3D5ACA2883B34E2 /* ru */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		FDBA813DA38584FBA45CE644 /* AudioQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioQuickActions.swift; sourceTree = "<group>"; };
+		FDEECD510E902E18B6AAF37E /* AudioControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioControls.swift; sourceTree = "<group>"; };
 		FF2CAAAC9244F0132C370C0A /* NotificationQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationQuickActions.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -224,6 +230,7 @@
 			isa = PBXGroup;
 			children = (
 				B82320EE1584B78EC718EED1 /* AppAssets.xcassets */,
+				FDEECD510E902E18B6AAF37E /* AudioControls.swift */,
 				FDBA813DA38584FBA45CE644 /* AudioQuickActions.swift */,
 				AD0FABCE4266780D1766F8E3 /* CleaningExitGesture.swift */,
 				3E2987768D9BC00FDACD8DD8 /* CleaningMode.swift */,
@@ -247,6 +254,7 @@
 				36843E3D2259749C069DAC54 /* SettingsFeedback.swift */,
 				82130B907A7960EC573B7AA7 /* SettingsWindowDock.swift */,
 				52CA4AE923D914F6CDEAFFFB /* ShortcutGuide.swift */,
+				13DC052A447AACF5262C7143 /* SystemCommand.swift */,
 				F456269A1340270CEB5AE92F /* SystemQuickActions.swift */,
 				2FC7D57A47856C7B451D37A7 /* TerminalLauncher.swift */,
 				CD1152FD8B474761374F51F3 /* WindowQuickActions.swift */,
@@ -479,6 +487,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				F91797B529EA54AB57037D13 /* AudioControls.swift in Sources */,
 				DA2F9EA464B55E2313F68851 /* AudioQuickActions.swift in Sources */,
 				95EB811D07E8266C7D12F33D /* CleaningExitGesture.swift in Sources */,
 				675377CB39BAA59E2D6316D2 /* CleaningMode.swift in Sources */,
@@ -507,6 +516,7 @@
 				FBE5DD6A19AD12FE5B4FEF8B /* SettingsWindowDock.swift in Sources */,
 				9C10B55983A16934FABE43F5 /* ShortcutGuide.swift in Sources */,
 				7471CB92C50233B7E3FB9411 /* ShortcutGuidePreferences.swift in Sources */,
+				A0FB1B50A3325301E027ED19 /* SystemCommand.swift in Sources */,
 				0CD30216C3155704ED09649E /* SystemQuickActions.swift in Sources */,
 				1F1F2F99C97019C008E89FF6 /* TerminalLauncher.swift in Sources */,
 				ADA8757158E24E075F5D9373 /* WindowQuickActions.swift in Sources */,
@@ -530,6 +540,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				13EAF549E1136C63BA7BD76D /* AudioControls.swift in Sources */,
 				05CBDAED8880AC26D9099D93 /* CleaningExitGesture.swift in Sources */,
 				69E6DCE4EC1683417706EE40 /* CleaningExitGestureTests.swift in Sources */,
 				9B7D9AB660964BD8E86C3614 /* CreateItem.swift in Sources */,
@@ -543,6 +554,7 @@
 				37AAFB0C2AA99055BAB55D9F /* Presets.swift in Sources */,
 				E38ADA756EAFFF768702D5FA /* ShortcutGuidePreferences.swift in Sources */,
 				98D43E88528278FF70EC818D /* ShortcutGuideTests.swift in Sources */,
+				67BFE6E688C58E1CB2E772C0 /* SystemCommand.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

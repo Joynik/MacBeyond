@@ -236,7 +236,7 @@ final class FinderExtension: FIFinderSync {
 
     private func submit(_ request: FinderRequest, errorTitle: String) {
         do {
-            try request.enqueue()
+            let location = try request.enqueue()
             let app = Bundle.main.bundleURL.deletingLastPathComponent()
                 .deletingLastPathComponent().deletingLastPathComponent()
             let config = NSWorkspace.OpenConfiguration()
@@ -244,6 +244,7 @@ final class FinderExtension: FIFinderSync {
             let workspace = NSWorkspace.shared
             workspace.openApplication(at: app, configuration: config) { [logger] _, error in
                 if let error {
+                    try? FileManager.default.removeItem(at: location)
                     logger.error(
                         "Could not open MacBeyond: \(error.localizedDescription, privacy: .private)"
                     )

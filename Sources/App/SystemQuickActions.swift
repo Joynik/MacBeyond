@@ -53,10 +53,10 @@ enum SystemQuickActions {
             try script(
                 "do shell script \"/usr/bin/pmset -a lowpowermode \(newValue)\" with administrator privileges"
             )
-        case .corners: try toggleCorners()
-        case .functionKeys: try toggleFunctionKeys()
+        case .corners: try await toggleCorners()
+        case .functionKeys: try await toggleFunctionKeys()
         case .muteSound, .muteMicrophone:
-            try AudioQuickActions.toggle(input: action == .muteMicrophone)
+            try await AudioQuickActions.toggle(input: action == .muteMicrophone)
         default: try await runOneShot(action, language: language)
         }
     }
@@ -70,14 +70,14 @@ enum SystemQuickActions {
                     withBundleIdentifier: "com.apple.ActivityMonitor")
             else { throw QuickActionError.unavailable }
             _ = try await workspace.openApplication(at: url, configuration: .init())
-        case .sleepDisplay: try command("/usr/bin/pmset", ["displaysleepnow"])
+        case .sleepDisplay: try await SystemCommand.run("/usr/bin/pmset", ["displaysleepnow"])
         case .emptyTrash:
             let question = "Permanently delete all items in the Trash?"
             if confirm(.emptyTrash, detail: question, language: language) {
                 try script("tell application id \"com.apple.finder\" to empty trash")
             }
         case .eject:
-            try ejectExternalDisks(language: language)
+            try await ejectExternalDisks(language: language)
         case .clearAll, .clearVisible:
             try await NotificationQuickActions.clear(all: action == .clearAll)
         default: break
@@ -100,7 +100,7 @@ enum SystemQuickActions {
             kCFPreferencesAnyHost)
     }
 
-    private static func toggleFunctionKeys() throws {
+    private static func toggleFunctionKeys() async throws {
         let enabled = state(.functionKeys) != true
         CFPreferencesSetValue(
             fnKey as CFString, enabled ? kCFBooleanTrue : kCFBooleanFalse,
@@ -110,7 +110,7 @@ enum SystemQuickActions {
                 kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost
             )
         else { throw QuickActionError.failed }
-        try command(
+        try await SystemCommand.run(
             "/System/Library/PrivateFrameworks/SystemAdministration.framework/Resources/activateSettings",
             ["-u"])
     }
@@ -119,7 +119,7 @@ enum SystemQuickActions {
         CFPreferencesCopyAppValue(key as CFString, dock) as? Int
     }
 
-    private static func toggleCorners() throws {
+    private static func toggleCorners() async throws {
         CFPreferencesAppSynchronize(dock)
         if state(.corners) == true {
             let backup = Dictionary(
@@ -137,7 +137,7 @@ enum SystemQuickActions {
             }
         }
         guard CFPreferencesAppSynchronize(dock) else { throw QuickActionError.failed }
-        try command("/usr/bin/killall", ["Dock"])
+        try await SystemCommand.run("/usr/bin/killall", ["Dock"])
         if state(.corners) == true { UserDefaults.standard.removeObject(forKey: cornerBackup) }
     }
 
@@ -223,8 +223,8 @@ enum SystemQuickActions {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
-    private static func ejectExternalDisks(language: AppLanguage) throws {
-        let data = try command(
+    private static func ejectExternalDisks(language: AppLanguage) async throws {
+        let data = try await SystemCommand.run(
             "/usr/sbin/diskutil", ["list", "-plist", "external", "physical"], capture: true)
         let plist =
             try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
@@ -233,7 +233,7 @@ enum SystemQuickActions {
             confirm(
                 .eject, detail: "Eject all connected external physical disks?", language: language)
         else { return }
-        let currentData = try command(
+        let currentData = try await SystemCommand.run(
             "/usr/sbin/diskutil", ["list", "-plist", "external", "physical"], capture: true)
         let current =
             try PropertyListSerialization.propertyList(from: currentData, format: nil)
@@ -241,25 +241,10 @@ enum SystemQuickActions {
         let targets = Set(disks).intersection(current?["WholeDisks"] as? [String] ?? [])
         var failed = false
         for disk in targets {
-            do { try command("/usr/sbin/diskutil", ["eject", disk]) } catch { failed = true }
+            do { try await SystemCommand.run("/usr/sbin/diskutil", ["eject", disk]) } catch {
+                failed = true
+            }
         }
         if failed { throw QuickActionError.failed }
-    }
-
-    @discardableResult
-    private static func command(
-        _ path: String, _ arguments: [String], capture: Bool = false
-    ) throws -> Data {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: path)
-        process.arguments = arguments
-        let output = Pipe()
-        process.standardOutput = capture ? output : FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try process.run()
-        let data = capture ? output.fileHandleForReading.readDataToEndOfFile() : Data()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else { throw QuickActionError.failed }
-        return data
     }
 }

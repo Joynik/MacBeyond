@@ -1,4 +1,5 @@
 import ApplicationServices
+import Darwin
 import FinderSync
 import SwiftUI
 
@@ -58,14 +59,11 @@ final class FolderAccess {
             for folder in folders {
                 statuses[folder] = .checking
                 let status: Status = await Task.detached {
-                    do {
-                        _ = try FileManager.default.contentsOfDirectory(atPath: folder.path)
-                        return .granted
-                    } catch let error as CocoaError where error.code == .fileReadNoPermission {
-                        return .denied
-                    } catch {
-                        return .unavailable
+                    guard let directory = opendir(folder.path) else {
+                        return errno == EACCES || errno == EPERM ? .denied : .unavailable
                     }
+                    closedir(directory)
+                    return .granted
                 }.value
                 statuses[folder] = status
             }

@@ -10,10 +10,40 @@ struct FinderRequest: Codable {
     static let directory = Preferences.supportDirectory.appending(
         path: "Requests", directoryHint: .isDirectory)
 
-    func enqueue() throws {
+    func enqueue() throws -> URL {
         let name = UUID().uuidString + ".json"
         let location = Self.directory.appending(path: name)
         try JSONEncoder().encode(self).write(to: location, options: .atomic)
+        return location
+    }
+
+    static func readWithRetry(_ read: () throws -> Self?) async throws -> Self? {
+        for attempt in 0...2 {
+            do {
+                return try read()
+            } catch {
+                if (error as? CocoaError)?.code == .fileReadNoSuchFile { return nil }
+                if attempt == 2 { throw error }
+                try await Task.sleep(for: .milliseconds(150))
+            }
+        }
+        return nil
+    }
+
+    static func consume(_ file: URL, now: Date = Date()) throws -> Self? {
+        let info = try file.resourceValues(
+            forKeys: [.isRegularFileKey, .fileSizeKey, .contentModificationDateKey])
+        guard info.isRegularFile == true else { return nil }
+        guard let size = info.fileSize, let modified = info.contentModificationDate else {
+            throw CocoaError(.fileReadUnknown)
+        }
+        var request: Self?
+        if size <= 16_384, (0...60).contains(now.timeIntervalSince(modified)) {
+            let data = try Data(contentsOf: file)
+            request = try? JSONDecoder().decode(Self.self, from: data)
+        }
+        try FileManager.default.removeItem(at: file)
+        return request
     }
 }
 

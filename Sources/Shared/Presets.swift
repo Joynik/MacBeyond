@@ -207,6 +207,23 @@ struct Preferences: Codable {
     var keyboard: KeyboardPreferences?
     var shortcutGuide: ShortcutGuidePreferences?
 
+    static let didSave = Notification.Name("MacBeyondPreferencesSaved")
+
+    func hasShortcutConflict() -> Bool {
+        if commandHotkeys?.values.contains(where: {
+            $0.conflicts(with: keyboard, guide: shortcutGuide)
+        }) == true {
+            return true
+        }
+        guard let keyboard, keyboard.enabled, let guide = shortcutGuide, guide.enabled else {
+            return false
+        }
+        if let code = guide.keyCode {
+            return keyboard.keyCode == code && keyboard.modifiers == (guide.modifiers ?? 0)
+        }
+        return guide.accepts(keyboard.keyCode) && keyboard.gesture == .hold
+    }
+
     var menuActions: [FinderMenuAction] {
         var actions: [FinderMenuAction] = []
         for rawValue in menuOrder ?? [] {
@@ -320,5 +337,8 @@ struct Preferences: Codable {
             // A missing file can be created. Preserve existing files that cannot be decoded.
         }
         try TOMLEncoder().encode(self).write(to: file, options: .atomic)
+        if directory == Self.directory {
+            NotificationCenter.default.post(name: Self.didSave, object: self)
+        }
     }
 }
