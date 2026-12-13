@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 — 2026-12-14
+
 ### Added
 
 - Choose Finder actions and macOS Services independently. Open selections with chosen apps, toggle
