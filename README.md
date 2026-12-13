@@ -3,6 +3,26 @@
 MacBeyond extends Finder and gives you quick access to macOS controls from the menu bar. Create
 files, copy paths, and open folders in a terminal directly from Finder.
 
+## Finder Services
+
+In iCloud Drive or Google Drive, select files or folders and open **Services** in the context menu.
+Choose a MacBeyond action. For **Paste Cut Item** or **Paste Symbolic Link**, select one destination
+folder. **Create** is available only in the Finder extension menu. Select each command independently
+in the Finder and Services columns. Cloud providers may restrict symbolic links.
+
+## Keyboard and Finder tools
+
+Use Finder settings to choose **Open In** applications, favorite folders, path formats, and optional
+checksums. **Copy Hash** groups SHA-256 and the other enabled algorithms. **Tools** toggles hidden
+files. Reopen MacBeyond to restore the menu item and open settings. Enable Return to open selections
+and optionally record a rename key. File operations, shortcuts, and hidden file toggling may require
+Accessibility access.
+
+In Keyboard settings, choose a layout per app or remember the last layout used during this session.
+Text paste shortcuts can swap plain and formatted paste. MacBeyond temporarily places plain text on
+the clipboard and restores formatting if the clipboard has not changed. Exclude apps that handle
+paste themselves.
+
 ## Install
 
 Requires macOS 27 or later on Apple Silicon.

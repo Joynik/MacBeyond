@@ -4,12 +4,39 @@ import Carbon.HIToolbox
 
 @MainActor
 final class FinderCutPasteShortcut {
+    var pasteHandler: ((Int) -> Void)?
     var commandHandler: ((CGEvent) -> Bool)?
     private var tap: CFMachPort?
 
+    private let typing = TypingActions()
+    private let greenButton = GreenButton()
+    private var consumeRelease = false
+    private var quit = QuitProtection()
+    private var maximize = false
+    private var protect = false
+
+    init() {
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(saved), name: Preferences.didSave, object: nil)
+    }
+
+    @objc private func saved(_ note: Notification) {
+        if let preferences = note.object as? Preferences { configure(preferences) }
+    }
+
+    private func configure(_ preferences: Preferences) {
+        typing.configure(preferences)
+        maximize = preferences.maximizeGreenButton == true
+        protect = preferences.protectQuit == true
+        quit = QuitProtection()
+    }
+
     func start() {
+        configure(Preferences.load())
         guard tap == nil, AXIsProcessTrusted() else { return }
-        let mask = CGEventMask(1 << CGEventType.keyDown.rawValue)
+        let mask: CGEventMask =
+            (1 << CGEventType.keyDown.rawValue)
+            | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)
         guard
             let port = CGEvent.tapCreate(
                 tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
@@ -36,21 +63,74 @@ final class FinderCutPasteShortcut {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
         }
-        if type == .keyDown, commandHandler?(event) == true { return true }
+        if type == .leftMouseUp {
+            defer { consumeRelease = false }
+            return consumeRelease
+        }
         let primary: CGEventFlags = [.maskCommand, .maskControl, .maskAlternate]
         let modifiers = event.flags.intersection(primary.union([.maskShift, .maskSecondaryFn]))
-        guard type == .keyDown, modifiers == .maskCommand,
+        if type == .leftMouseDown {
+            quit = QuitProtection()
+            consumeRelease = maximize && modifiers.isEmpty && greenButton.handle(event.location)
+            return consumeRelease
+        }
+        guard type == .keyDown else { return false }
+        let code = event.getIntegerValueField(.keyboardEventKeycode)
+        if protect, modifiers == .maskCommand, code == kVK_ANSI_Q {
+            guard let app = NSWorkspace.shared.frontmostApplication else { return false }
+            return !quit.allowsQuit(
+                pid: app.processIdentifier, time: event.timestamp,
+                repeated: event.getIntegerValueField(.keyboardEventAutorepeat) != 0)
+        }
+        quit = QuitProtection()
+        return handleShortcut(event, modifiers: modifiers)
+    }
+
+    private func handleShortcut(_ event: CGEvent, modifiers: CGEventFlags) -> Bool {
+        if event.getIntegerValueField(.eventSourceUserData) == TypingActions.renameMarker {
+            return false
+        }
+        if KeyField.isRecording { return false }
+        if commandHandler?(event) == true { return true }
+        if typing.handle(event, inFileView: finderFileViewIsFocused) { return true }
+        if modifiers == [.maskCommand, .maskShift] {
+            guard
+                event.getIntegerValueField(.keyboardEventKeycode) == kVK_ANSI_Period,
+                event.getIntegerValueField(.keyboardEventAutorepeat) == 0,
+                let finder = NSWorkspace.shared.frontmostApplication,
+                finder.bundleIdentifier == "com.apple.finder"
+            else { return false }
+            DispatchQueue.main.async { HiddenFilesState.willToggle(in: finder) }
+            return false
+        }
+        guard modifiers == .maskCommand,
             event.getIntegerValueField(.keyboardEventKeycode) == kVK_ANSI_V,
             let app = NSWorkspace.shared.frontmostApplication,
             app.bundleIdentifier == "com.apple.finder",
-            let transfer = FinderClipboardItem.read(), transfer.kind == .cut,
-            Preferences.load().shows(.cut),
-            transfer.sourceMatches, finderFileViewIsFocused(pid: app.processIdentifier)
+            finderFileViewIsFocused(pid: app.processIdentifier)
         else { return false }
 
-        // Finder performs Move Item Here using its native collision and volume handling.
-        event.flags.insert(.maskAlternate)
-        return false
+        return handlePaste(event)
+    }
+
+    private func handlePaste(_ event: CGEvent) -> Bool {
+        let items = FinderClipboardItem.readAll()
+        if items.first?.kind == .cut {
+            guard Preferences.load().shows(.cut), items.allSatisfy(\.sourceMatches) else {
+                return false
+            }
+            // Finder handles native collisions and cross-volume moves.
+            event.flags.insert(.maskAlternate)
+            return false
+        }
+        let board = NSPasteboard.general
+        guard Preferences.load().pasteAsFile == true, FinderPaste.accepts(board),
+            let pasteHandler
+        else { return false }
+        if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
+            pasteHandler(board.changeCount)
+        }
+        return true
     }
 
     func finderFileViewIsFocused(pid: pid_t) -> Bool {

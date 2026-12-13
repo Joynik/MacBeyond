@@ -11,62 +11,63 @@ struct KeyboardSettings: View {
     var body: some View {
         Form {
             Section("Switch Keyboard Layouts") {
-                Toggle(isOn: preference(\.enabled)) {
-                    Label("Switch Keyboard Layouts", systemImage: "keyboard")
+                Picker(
+                    "Layout Switching Mode",
+                    selection: Binding(
+                        get: { switcher.preferences.mode },
+                        set: { changeMode($0) }
+                    )
+                ) {
+                    Text("macOS — Additional Layouts").tag(KeyboardPreferences.Mode.system)
+                    Text("MacBeyond — Selected Layouts").tag(KeyboardPreferences.Mode.macBeyond)
                 }
-                shortcut
-                Picker("Press Type", selection: preference(\.gesture)) {
-                    Text("Short Press").tag(KeyboardGesture.tap)
-                    Text("Long Press").tag(KeyboardGesture.hold)
-                    Text("Double Press").tag(KeyboardGesture.doubleTap)
-                }
-            }
-            Section("Input Sources") {
-                Text("Choose at least two input sources in switching order.")
-                    .foregroundStyle(.secondary)
-                if switcher.sources.isEmpty {
-                    Text("No selectable input sources").foregroundStyle(.secondary)
-                }
-                ForEach(switcher.sources) { source in
-                    let index = switcher.preferences.sourceIDs.firstIndex(of: source.id)
-                    HStack {
-                        Toggle(
-                            isOn: Binding(
-                                get: { index != nil },
-                                set: { selected in
-                                    save { preferences in
-                                        preferences.sourceIDs.removeAll { $0 == source.id }
-                                        if selected { preferences.sourceIDs.append(source.id) }
-                                    }
-                                }
+                .pickerStyle(.radioGroup)
+                .disabled(switcher.extraLayouts.busy)
+                if switcher.preferences.mode == .macBeyond {
+                    shortcut
+                    if switcher.preferences.keyCode == 63 {
+                        if switcher.handlesFn {
+                            Label("MacBeyond switches layouts with Fn", systemImage: "keyboard")
+                        } else if switcher.fnAssigned != false {
+                            Label(
+                                "Set the Fn / Globe key to Do Nothing in macOS Keyboard settings.",
+                                systemImage: "info.circle"
                             )
-                        ) {
-                            Text(source.name)
-                        }
-                        .toggleStyle(.checkbox)
-                        Spacer()
-                        if let index {
-                            Text(verbatim: "\(index + 1)")
-                                .font(.caption.weight(.semibold))
-                                .monospacedDigit()
-                                .foregroundStyle(Color.accentColor)
-                                .frame(width: 22, height: 22)
-                                .background(
-                                    Color.accentColor.opacity(0.12),
-                                    in: RoundedRectangle(cornerRadius: 5)
-                                )
-                                .help("Switching Order")
-                                .accessibilityLabel(Text("Switching Order"))
-                                .accessibilityValue(Text(verbatim: "\(index + 1)"))
+                            .font(.callout).foregroundStyle(.secondary)
                         }
                     }
-                    .frame(minHeight: 22)
+                    Picker("Press Type", selection: preference(\.gesture)) {
+                        Text("Short Press").tag(KeyboardGesture.tap)
+                        Text("Long Press").tag(KeyboardGesture.hold)
+                        Text("Double Press").tag(KeyboardGesture.doubleTap)
+                    }
+                } else if switcher.fnSwitchesLayouts {
+                    Label("macOS switches layouts with Fn", systemImage: "keyboard")
                 }
                 Button("Open Keyboard Settings") { openKeyboardSettings() }
             }
+            if switcher.preferences.mode == .system {
+                ExtraLayoutSettings(switcher: switcher, save: save)
+            } else {
+                Section("Language Indicator") {
+                    LanguageBadgeSettings(switcher: switcher, save: save)
+                    let hidden = Binding(
+                        get: { switcher.systemIndicatorHidden },
+                        set: { value in
+                            guard switcher.preferences.mode == .macBeyond else { return }
+                            save { $0.hideSystemBadge = value }
+                        })
+                    Toggle("Hide macOS Language Indicator", isOn: hidden)
+                    Text("Applies to all apps. You may need to log out and back in.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                OrderedLayoutSettings(switcher: switcher, save: save)
+                Section("Shortcut Status") { status }
+            }
+            TypingSettings(switcher: switcher, language: language)
             guideSection
-            Section("Shortcut Status") {
-                status
+            if switcher.indicatorUpdateFailed {
+                SettingsError(message: language.text("Could Not Change macOS Language Indicator"))
             }
             if let saveError {
                 SettingsError(message: saveError)
@@ -87,6 +88,8 @@ struct KeyboardSettings: View {
                 Text("Press a shortcut with a modifier key.")
             } else {
                 Menu {
+                    Button("No Key") { changeMode(.system, clear: true) }
+                    Divider()
                     Button("Fn / Globe") { setShortcut(63) }
                     Button("Left Option") { setShortcut(58) }
                     Button("Right Option") { setShortcut(61) }
@@ -102,6 +105,7 @@ struct KeyboardSettings: View {
     private var shortcutTitle: String {
         let preferences = switcher.preferences
         switch preferences.keyCode {
+        case KeyboardPreferences.noKey: return language.text("No Key")
         case 63: return language.text("Fn / Globe")
         case 58: return language.text("Left Option")
         case 61: return language.text("Right Option")
@@ -125,26 +129,25 @@ struct KeyboardSettings: View {
                 openSettings("com.apple.preference.security?Privacy_ListenEvent")
             }
         }
-        if switcher.preferences.keyCode == 63 {
-            if switcher.fnAssigned == true {
-                SettingsStatus(title: "macOS has an action assigned to Fn", isPositive: false)
-                Text("Set the Fn / Globe key to Do Nothing in macOS Keyboard settings.")
-                Button("Open Keyboard Settings") { openKeyboardSettings() }
-            } else if switcher.fnAssigned == nil {
-                Label(
-                    "Check the Fn assignment in macOS Keyboard settings",
-                    systemImage: "questionmark.circle")
-            }
-        }
         let available = switcher.sources.map(\.id)
         if switcher.preferences.nextSource(after: nil, available: available) == nil {
             SettingsStatus(title: "Select at least two available input sources", isPositive: false)
         } else if switcher.selectionFailed {
             SettingsStatus(title: "Could Not Switch Input Source", isPositive: false)
-        } else if switcher.listening {
+        } else if switcher.shouldListen && switcher.listening {
             SettingsStatus(title: "Shortcut Listening", isPositive: true)
         } else if switcher.shouldListen {
             SettingsStatus(title: "Could Not Start Keyboard Monitoring", isPositive: false)
+        }
+    }
+
+    private func changeMode(_ mode: KeyboardPreferences.Mode, clear: Bool = false) {
+        guard mode != switcher.preferences.mode, !switcher.extraLayouts.busy else { return }
+        stopRecording()
+        save {
+            $0.switchMode(
+                toMacBeyond: mode == .macBeyond, systemHidden: switcher.systemIndicatorHidden)
+            if clear { $0.clearShortcut() }
         }
     }
 
@@ -221,6 +224,7 @@ struct KeyboardSettings: View {
             switcher.configure(keyboard)
             saveError = nil
         } catch {
+            ErrorLog.record("Save KeyboardSettings settings", error)
             saveError = error.localizedDescription
         }
     }
@@ -273,14 +277,7 @@ extension KeyboardSettings {
             if switcher.guidePreferences.enabled && !switcher.guideHasAccessibility {
                 SettingsStatus(
                     title: "Accessibility Required for Shortcut Guide", isPositive: false)
-                Button("Request Accessibility Access") {
-                    let options =
-                        [
-                            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
-                        ] as CFDictionary
-                    _ = AXIsProcessTrustedWithOptions(options)
-                    switcher.refresh()
-                }
+                accessibilityButton
             }
         }
     }
@@ -334,19 +331,22 @@ extension KeyboardSettings {
             switcher.configureGuide(guide)
             saveError = nil
         } catch {
+            ErrorLog.record("Save KeyboardSettings settings", error)
             saveError = error.localizedDescription
         }
     }
 
 }
 
-extension GuideModifier {
-    fileprivate var title: LocalizedStringKey {
-        switch self {
-        case .control: "⌃ Control"
-        case .option: "⌥ Option"
-        case .shift: "⇧ Shift"
-        case .command: "⌘ Command"
+extension KeyboardSettings {
+    private var accessibilityButton: some View {
+        Button("Request Accessibility Access") {
+            let options =
+                [
+                    kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
+                ] as CFDictionary
+            _ = AXIsProcessTrustedWithOptions(options)
+            switcher.refresh()
         }
     }
 }

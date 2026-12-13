@@ -60,11 +60,21 @@ targets:
     platform: macOS
     sources:
       - Tests
+      - Sources/App/TypingActions.swift
+      - Sources/App/KeyboardSource.swift
+      - Sources/App/FileDigests.swift
+      - Sources/Shared/FinderOptions.swift
+      - Sources/Shared/TypingOptions.swift
+      - Sources/App/LanguageBadge.swift
       - Sources/App/CreateItem.swift
+      - Sources/App/CloudFolder.swift
+      - Sources/App/FinderPaste.swift
+      - Sources/App/FinderHotkeySelection.swift
       - Sources/App/AudioControls.swift
       - Sources/App/SystemCommand.swift
       - Sources/App/CleaningExitGesture.swift
       - Sources/Shared/Presets.swift
+      - Sources/Shared/ErrorLog.swift
       - Sources/Shared/KeyboardPreferences.swift
       - Sources/Shared/ShortcutGuidePreferences.swift
 

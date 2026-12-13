@@ -3,31 +3,34 @@ import FinderSync
 import OSLog
 
 final class FinderExtension: FIFinderSync {
-    private let controller = FIFinderSyncController.default()
+    let controller = FIFinderSyncController.default()
     private let logger = Logger(subsystem: "local.macbeyond.app.finder", category: "Create")
+    var submenuTags: [String] = []
     private var presetIDsByTag: [String] = []
 
     override init() {
         super.init()
         updateDirectories()
         let center = NSWorkspace.shared.notificationCenter
-        center.addObserver(
-            self, selector: #selector(updateDirectories), name: NSWorkspace.didMountNotification,
-            object: nil)
-        center.addObserver(
-            self, selector: #selector(updateDirectories), name: NSWorkspace.didUnmountNotification,
-            object: nil)
+        for event in [NSWorkspace.didMountNotification, NSWorkspace.didUnmountNotification] {
+            center.addObserver(
+                self, selector: #selector(updateDirectories), name: event, object: nil)
+        }
     }
 
     @objc private func updateDirectories() {
         let volumes =
-            FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: [
-                .volumeIsLocalKey
-            ]) ?? []
-        let local = volumes.filter {
-            (try? $0.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
+            FileManager.default.mountedVolumeURLs(
+                includingResourceValuesForKeys: [.volumeIsLocalKey], options: [.skipHiddenVolumes])
+            ?? []
+        var roots: Set<URL> = [URL(fileURLWithPath: "/", isDirectory: true)]
+        for volume in volumes where volume.path.hasPrefix("/Volumes/") {
+            guard (try? volume.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == true
+            else { continue }
+            // Use the filesystem path without the directory URL's trailing slash.
+            roots.insert(URL(fileURLWithPath: volume.path, isDirectory: false))
         }
-        controller.directoryURLs = Set(local + [URL(fileURLWithPath: "/", isDirectory: true)])
+        controller.directoryURLs = roots
     }
 
     override var toolbarItemName: String { "MacBeyond" }
@@ -41,23 +44,24 @@ final class FinderExtension: FIFinderSync {
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         let container = menuKind == .contextualMenuForContainer || menuKind == .toolbarItemMenu
         let item = menuKind == .contextualMenuForItems
-        guard container || item, let target = menuTarget(isItem: item) else { return nil }
+        guard container || item, let target = menuTargets(isItem: item).first else { return nil }
         let preferences = Preferences.load()
         let language = preferences.language ?? .system
         let menu = NSMenu()
         let clipboard = container ? FinderClipboardItem.read() : nil
-        let supported = Self.supports(target)
+        let multiple = item && (controller.selectedItemURLs()?.count ?? 0) > 1
         let values =
             item ? try? target.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey]) : nil
 
         for action in preferences.menuActions where preferences.shows(action) {
             switch action {
+            case .openWith, .hashes, .pathAs, .tools:
+                addSubmenu(action, to: menu, isItem: item, preferences: preferences)
             case .create:
-                if container && supported {
-                    addCreation(to: menu, preferences: preferences, language: language)
-                }
+                addCreation(
+                    to: menu, preferences: preferences, language: language, container: container)
             case .terminal:
-                if supported {
+                if !multiple {
                     let selector =
                         item
                         ? #selector(openItemInTerminal(_:)) : #selector(openContainerInTerminal(_:))
@@ -67,7 +71,7 @@ final class FinderExtension: FIFinderSync {
                 let selector = item ? #selector(copyItemPath(_:)) : #selector(copyContainerPath(_:))
                 add(action, selector: selector, to: menu, language: language)
             default:
-                guard supported else { continue }
+                if multiple && action == .copySHA256 { continue }
                 let command = itemCommand(
                     for: action, item: item, values: values, clipboard: clipboard)
                 if let command { addItemCommand(command, to: menu, language: language) }
@@ -85,7 +89,10 @@ final class FinderExtension: FIFinderSync {
         return menu
     }
 
-    private func addCreation(to menu: NSMenu, preferences: Preferences, language: AppLanguage) {
+    private func addCreation(
+        to menu: NSMenu, preferences: Preferences, language: AppLanguage, container: Bool
+    ) {
+        guard container else { return }
         if let creation = createMenuItem(preferences: preferences, language: language) {
             menu.addItem(creation)
         }
@@ -95,21 +102,14 @@ final class FinderExtension: FIFinderSync {
         for action: FinderMenuAction, item: Bool, values: URLResourceValues?,
         clipboard: FinderClipboardItem?
     ) -> FinderItemCommand? {
+        if action == .invertSelection { return .invertSelection }
         if !item {
             guard let clipboard, clipboard.kind.menuAction == action, clipboard.canOfferPaste
             else { return nil }
             return clipboard.kind == .cut ? .paste : .pasteSymbolicLink
         }
-        switch action {
-        case .copyName: return .copyName
-        case .copyFullName: return values?.isDirectory == false ? .copyFullName : nil
-        case .cut: return .cut
-        case .moveTo: return .moveTo
-        case .copyTo: return .copyTo
-        case .copySHA256: return values?.isRegularFile == true ? .copySHA256 : nil
-        case .symbolicLink: return .copySymbolicLink
-        default: return nil
-        }
+        if action == .copySHA256 && values?.isRegularFile != true { return nil }
+        return FinderItemCommand.allCases.first { $0.menuAction == action }
     }
 
     private func addItemCommand(
@@ -128,10 +128,13 @@ final class FinderExtension: FIFinderSync {
 
     @objc private func runItemCommand(_ sender: NSMenuItem) {
         guard let command = FinderItemCommand(rawValue: sender.tag) else { return }
-        let isItem = command != .paste && command != .pasteSymbolicLink
-        guard let target = menuTarget(isItem: isItem), Self.supports(target) else { return }
+        let isItem =
+            command != .paste && command != .pasteSymbolicLink && command != .invertSelection
+        let targets = menuTargets(isItem: isItem)
+        guard let target = targets.first else { return }
         submit(
-            FinderRequest(itemCommand: command, folder: target),
+            FinderRequest(
+                itemCommand: command, additionalItems: Array(targets.dropFirst()), folder: target),
             errorTitle: "Could Not Perform Finder Action")
     }
 
@@ -164,18 +167,12 @@ final class FinderExtension: FIFinderSync {
         return item
     }
 
-    private func menuTarget(isItem: Bool) -> URL? {
-        let target: URL?
-        if isItem {
-            guard let selected = controller.selectedItemURLs(), selected.count == 1 else {
-                return nil
-            }
-            target = selected.first
-        } else {
-            target = controller.targetedURL()
-        }
-        guard let target = target?.standardizedFileURL, target.isFileURL else { return nil }
-        return target
+    func menuTargets(isItem: Bool) -> [URL] {
+        let urls =
+            isItem
+            ? controller.selectedItemURLs() ?? [] : [controller.targetedURL()].compactMap { $0 }
+        guard urls.allSatisfy(\.isFileURL) else { return [] }
+        return urls.map(\.standardizedFileURL)
     }
 
     @objc private func openItemInTerminal(_ sender: NSMenuItem) {
@@ -187,7 +184,7 @@ final class FinderExtension: FIFinderSync {
     }
 
     private func openInTerminal(isItem: Bool) {
-        guard let target = menuTarget(isItem: isItem), Self.supports(target) else { return }
+        guard let target = menuTargets(isItem: isItem).first else { return }
         let terminal = Preferences.load().terminal ?? .warp
         submit(
             FinderRequest(terminal: terminal, folder: target), errorTitle: "Could Not Open Terminal"
@@ -203,16 +200,12 @@ final class FinderExtension: FIFinderSync {
     }
 
     private func copyPath(isItem: Bool) {
-        guard let target = menuTarget(isItem: isItem) else { return }
-        submit(FinderRequest(copyPath: true, folder: target), errorTitle: "Could Not Copy Path")
-    }
-
-    private static func supports(_ folder: URL) -> Bool {
-        guard folder.isFileURL else { return false }
-        let path = folder.path
-        return !["/Library/CloudStorage", "/Library/Mobile Documents"].contains { marker in
-            path.hasSuffix(marker) || path.contains(marker + "/")
-        }
+        let targets = menuTargets(isItem: isItem)
+        guard let target = targets.first else { return }
+        submit(
+            FinderRequest(
+                copyPath: true, additionalItems: Array(targets.dropFirst()), folder: target),
+            errorTitle: "Could Not Copy Path")
     }
 
     private func tag(for presetID: String) -> Int {
@@ -225,8 +218,9 @@ final class FinderExtension: FIFinderSync {
 
     @objc private func create(_ sender: NSMenuItem) {
         guard sender.tag > 0, sender.tag <= presetIDsByTag.count,
-            let folder = controller.targetedURL()?.standardizedFileURL, Self.supports(folder)
+            let folder = controller.targetedURL()?.standardizedFileURL, folder.isFileURL
         else {
+            ErrorLog.record("Invalid preset or target", CocoaError(.fileWriteInvalidFileName))
             logger.error("Finder did not provide a valid preset tag and target folder")
             return
         }
@@ -234,16 +228,23 @@ final class FinderExtension: FIFinderSync {
         submit(request, errorTitle: "Could not create the item")
     }
 
-    private func submit(_ request: FinderRequest, errorTitle: String) {
+    func submit(_ request: FinderRequest, errorTitle: String) {
         do {
             let location = try request.enqueue()
             let app = Bundle.main.bundleURL.deletingLastPathComponent()
                 .deletingLastPathComponent().deletingLastPathComponent()
+            // The running app already watches the request directory. Avoid a user reopen event.
+            let running = NSRunningApplication.runningApplications(
+                withBundleIdentifier: "local.macbeyond.app")
+            if running.contains(where: { $0.bundleURL?.path == app.path && !$0.isTerminated }) {
+                return
+            }
             let config = NSWorkspace.OpenConfiguration()
             config.activates = false
             let workspace = NSWorkspace.shared
             workspace.openApplication(at: app, configuration: config) { [logger] _, error in
                 if let error {
+                    ErrorLog.record("Launch MacBeyond", error)
                     try? FileManager.default.removeItem(at: location)
                     logger.error(
                         "Could not open MacBeyond: \(error.localizedDescription, privacy: .private)"
@@ -251,6 +252,7 @@ final class FinderExtension: FIFinderSync {
                 }
             }
         } catch {
+            ErrorLog.record(errorTitle, error)
             let alert = NSAlert(error: error)
             alert.messageText = (Preferences.load().language ?? .system).text(
                 errorTitle)

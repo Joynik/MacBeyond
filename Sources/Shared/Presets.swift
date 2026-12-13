@@ -94,13 +94,17 @@ struct Preset: Codable, Identifiable {
 enum FinderMenuAction: String, CaseIterable {
     case create
     case terminal
-    case copyPath
-    case copyName, copyFullName, cut, moveTo, copyTo, copySHA256, symbolicLink
+    case openWith, copyPath, pathAs, hashes, tools
+    case copyName, copyFullName, cut, moveTo, copyTo, copySHA256, symbolicLink, invertSelection
 
     var title: String {
         switch self {
         case .create: "Create"
         case .terminal: "Open in Terminal"
+        case .openWith: "Open In"
+        case .pathAs: "Copy Path As"
+        case .hashes: "Copy Hash"
+        case .tools: "Tools"
         case .copyPath: "Copy Path"
         case .copyName: "Copy Name"
         case .copyFullName: "Copy Name with Extension"
@@ -109,6 +113,7 @@ enum FinderMenuAction: String, CaseIterable {
         case .copyTo: "Copy to…"
         case .copySHA256: "Copy SHA-256"
         case .symbolicLink: "Copy as Symbolic Link"
+        case .invertSelection: "Invert Selection"
         }
     }
 
@@ -116,6 +121,10 @@ enum FinderMenuAction: String, CaseIterable {
         switch self {
         case .create: "plus.square"
         case .terminal: "terminal"
+        case .openWith: "app"
+        case .pathAs: "link"
+        case .hashes: "number"
+        case .tools: "wrench.and.screwdriver"
         case .copyPath: "document.on.document"
         case .copyName, .copyFullName: "text.cursor"
         case .cut: "scissors"
@@ -123,6 +132,7 @@ enum FinderMenuAction: String, CaseIterable {
         case .copyTo: "folder.badge.plus"
         case .copySHA256: "number"
         case .symbolicLink: "link"
+        case .invertSelection: "square.dashed.inset.filled"
         }
     }
 
@@ -204,12 +214,18 @@ struct Preferences: Codable {
     var commandHotkeys: [String: CommandHotkey]?
     var theme: SettingsTheme?
     var liquidGlass: Bool?
+    var finderFeatures: FinderOptions?
+    var typing: TypingOptions?
+    var pasteAsFile: Bool?
+    var maximizeGreenButton: Bool?
+    var protectQuit: Bool?
     var keyboard: KeyboardPreferences?
     var shortcutGuide: ShortcutGuidePreferences?
 
     static let didSave = Notification.Name("MacBeyondPreferencesSaved")
 
     func hasShortcutConflict() -> Bool {
+        if extraConflict { return true }
         if commandHotkeys?.values.contains(where: {
             $0.conflicts(with: keyboard, guide: shortcutGuide)
         }) == true {
@@ -231,7 +247,11 @@ struct Preferences: Codable {
             else { continue }
             actions.append(action)
         }
-        return actions + FinderMenuAction.allCases.filter { !actions.contains($0) }
+        if let index = actions.firstIndex(of: .copyPath), !actions.contains(.pathAs) {
+            actions.insert(.pathAs, at: index + 1)
+        }
+        let ordered = actions + FinderMenuAction.allCases.filter { !actions.contains($0) }
+        return ordered.filter { $0 != .copySHA256 }
     }
 
     func shows(_ action: FinderMenuAction) -> Bool {
@@ -267,7 +287,7 @@ struct Preferences: Codable {
         menuOrder = actions.map(\.rawValue)
     }
 
-    private static let accountHome: URL = {
+    static let accountHome: URL = {
         // Use the account home even when Finder Sync runs in a container.
         guard let account = getpwuid(getuid()), let home = account.pointee.pw_dir else {
             return FileManager.default.homeDirectoryForCurrentUser
@@ -283,7 +303,12 @@ struct Preferences: Codable {
     static func load(from directory: URL = Self.directory) -> Self {
         let file = directory.appending(path: "config.toml")
         if let data = try? Data(contentsOf: file) {
-            return (try? TOMLDecoder().decode(Self.self, from: data)) ?? Self()
+            do {
+                return try TOMLDecoder().decode(Self.self, from: data)
+            } catch {
+                ErrorLog.record("Decode config.toml", error, directory: directory)
+                return Self()
+            }
         }
         if directory == Self.directory {
             return (try? loadLegacy(from: supportDirectory)) ?? Self()

@@ -18,18 +18,18 @@ struct FinderSettings: View {
                     }
                 }
             }
-            Section("File and Folder Actions") {
-                ForEach(
-                    preferences.menuActions.filter {
-                        $0 != .create && $0 != .terminal
-                    },
-                    id: \.self
-                ) { action in
-                    menuToggle(LocalizedStringKey(action.title), action: action)
-                }
+            FinderVisibility(preferences: preferences, change: change)
+            FinderLists(options: preferences.finderOptions, change: change)
+            Section("Paste in Finder") {
+                Toggle(
+                    "Paste Text or Images as Files with ⌘V",
+                    isOn: Binding(
+                        get: { preferences.pasteAsFile ?? false },
+                        set: { enabled in change { $0.pasteAsFile = enabled } }))
+                Text("Requires Accessibility and permission to control Finder.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Create Menu") {
-                menuToggle("Enable Create Menu", action: .create)
                 Text("Presets")
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(.secondary)
@@ -44,7 +44,6 @@ struct FinderSettings: View {
                 }
             }
             Section("Open in Terminal") {
-                menuToggle("Show Open in Terminal", action: .terminal)
                 Picker(
                     "Default Terminal",
                     selection: Binding(
@@ -55,7 +54,6 @@ struct FinderSettings: View {
                         Text(language.text(terminal.name)).tag(terminal)
                     }
                 }
-                .disabled(!preferences.shows(.terminal))
             }
             Section("Finder Menu Order") {
                 VStack(spacing: 0) {
@@ -68,6 +66,9 @@ struct FinderSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: refreshExtension)
+        .onReceive(NotificationCenter.default.publisher(for: Preferences.didSave)) { note in
+            if let saved = note.object as? Preferences { preferences = saved }
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) { _ in
@@ -76,17 +77,6 @@ struct FinderSettings: View {
         .sheet(item: $editing) { preset in
             PresetEditor(preset: preset, error: $error, language: language) { save($0) }
         }
-    }
-
-    private func menuToggle(_ title: LocalizedStringKey, action: FinderMenuAction) -> some View {
-        Toggle(
-            isOn: Binding(
-                get: { preferences.shows(action) },
-                set: { enabled in change { $0.setVisible(enabled, action: action) } })
-        ) {
-            Label(title, systemImage: action.icon)
-        }
-        .toggleStyle(.switch)
     }
 
     private func menuOrderRow(_ action: FinderMenuAction) -> some View {
@@ -192,12 +182,17 @@ struct FinderSettings: View {
     private func change(_ update: (inout Preferences) -> Void) -> Bool {
         var updated = Preferences.load()
         update(&updated)
+        guard !updated.hasShortcutConflict() else {
+            error = language.text("Shortcut Already in Use")
+            return false
+        }
         do {
             try updated.save()
             preferences = updated
             error = nil
             return true
         } catch {
+            ErrorLog.record("Save FinderSettings settings", error)
             self.error = error.localizedDescription
             return false
         }

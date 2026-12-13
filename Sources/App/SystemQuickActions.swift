@@ -61,8 +61,22 @@ enum SystemQuickActions {
         }
     }
 
+    private static func restart(_ action: QuickAction, language: AppLanguage) throws {
+        let finder = action == .restartFinder
+        let detail =
+            finder ? "Restart Finder? Active file operations may stop." : "Restart the Dock?"
+        guard confirm(action, detail: detail, language: language) else { return }
+        let id = finder ? "com.apple.finder" : "com.apple.dock"
+        guard
+            let app = NSRunningApplication.runningApplications(withBundleIdentifier: id).first,
+            app.processIdentifier > 0, kill(app.processIdentifier, SIGTERM) == 0
+        else { throw QuickActionError.failed }
+    }
+
     private static func runOneShot(_ action: QuickAction, language: AppLanguage) async throws {
         switch action {
+        case .restartFinder, .restartDock:
+            try restart(action, language: language)
         case .activityMonitor:
             let workspace = NSWorkspace.shared
             guard
@@ -92,7 +106,7 @@ enum SystemQuickActions {
         }
     }
 
-    private static func systemPreference(_ key: String) -> Any? {
+    static func systemPreference(_ key: String) -> Any? {
         CFPreferencesSynchronize(
             kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         return CFPreferencesCopyValue(

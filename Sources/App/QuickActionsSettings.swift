@@ -101,6 +101,7 @@ struct QuickActionsSettings: View {
             try update()
             error = nil
         } catch {
+            ErrorLog.record("Save QuickActionsSettings settings", error)
             self.error = error.localizedDescription
         }
     }

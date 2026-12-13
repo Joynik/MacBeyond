@@ -5,11 +5,6 @@ enum TerminalLauncher {
     static func open(_ target: URL, in terminal: FinderTerminal) async throws {
         guard target.isFileURL else { throw CocoaError(.fileReadUnsupportedScheme) }
         let item = target.resolvingSymlinksInPath()
-        guard
-            !["/Library/CloudStorage", "/Library/Mobile Documents"].contains(where: {
-                item.path.hasSuffix($0) || item.path.contains($0 + "/")
-            })
-        else { throw CocoaError(.fileReadUnsupportedScheme) }
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .volumeIsLocalKey]
         let info = try item.resourceValues(forKeys: keys)
         guard info.volumeIsLocal == true, info.isDirectory == true || info.isRegularFile == true

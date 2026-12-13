@@ -50,30 +50,57 @@ struct FinderClipboardItem: Codable {
     }
 
     func write(to board: NSPasteboard = .general) throws {
-        let item = NSPasteboardItem()
-        let payload = try JSONEncoder().encode(self)
-        guard item.setData(payload, forType: Self.type) else { throw CocoaError(.fileWriteUnknown) }
-        if kind == .cut {
-            guard item.setString(source.absoluteString, forType: .fileURL) else {
-                throw CocoaError(.fileWriteUnknown)
+        try Self.write([self], to: board)
+    }
+
+    static func write(_ sources: [Self], to board: NSPasteboard = .general) throws {
+        let items = try sources.map { source in
+            let item = NSPasteboardItem()
+            let payload = try JSONEncoder().encode(source)
+            guard item.setData(payload, forType: type) else { throw CocoaError(.fileWriteUnknown) }
+            if source.kind == .cut {
+                guard item.setString(source.source.absoluteString, forType: .fileURL) else {
+                    throw CocoaError(.fileWriteUnknown)
+                }
             }
+            return item
         }
         board.clearContents()
-        guard board.writeObjects([item]) else { throw CocoaError(.fileWriteUnknown) }
+        guard board.writeObjects(items) else { throw CocoaError(.fileWriteUnknown) }
     }
 
     static func read(from board: NSPasteboard = .general) -> Self? {
-        guard let data = board.data(forType: type), data.count <= 16_384 else { return nil }
-        return try? JSONDecoder().decode(Self.self, from: data)
+        readAll(from: board).first
+    }
+
+    static func readAll(from board: NSPasteboard = .general) -> [Self] {
+        guard board.types?.contains(type) == true, let items = board.pasteboardItems else {
+            return []
+        }
+        var result: [Self] = []
+        for item in items {
+            guard let data = item.data(forType: type), data.count <= 16_384,
+                let transfer = try? JSONDecoder().decode(Self.self, from: data),
+                result.isEmpty || result.first?.kind == transfer.kind
+            else { return [] }
+            let url = item.string(forType: .fileURL)
+            if transfer.kind == .cut, url != transfer.source.absoluteString {
+                return []
+            }
+            result.append(transfer)
+        }
+        return result
     }
 }
 
 enum FinderItemCommand: Int, Codable, CaseIterable {
     case copyName = 100
-    case copyFullName, cut, moveTo, copyTo, copySHA256, copySymbolicLink, paste, pasteSymbolicLink
+    case copyFullName, cut, moveTo, copyTo, copySHA256, copySymbolicLink, paste, pasteSymbolicLink,
+        invertSelection
 
     var menuAction: FinderMenuAction {
         switch self {
+        case .invertSelection: .invertSelection
         case .copyName: .copyName
         case .copyFullName: .copyFullName
         case .cut, .paste: .cut

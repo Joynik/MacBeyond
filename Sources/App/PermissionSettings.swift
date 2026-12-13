@@ -6,11 +6,9 @@ import SwiftUI
 @MainActor
 @Observable
 final class FolderAccess {
-    enum Status {
-        case checking, granted, denied, unavailable
-    }
-
-    private(set) var statuses: [URL: Status] = [:]
+    private(set) var statuses: [URL: CloudFolder.Status] = [:]
+    private(set) var clouds: [CloudFolder] = []
+    private var pending = Set<URL>()
     private(set) var isChecking = false
 
     enum StandardFolder: CaseIterable {
@@ -35,6 +33,19 @@ final class FolderAccess {
 
     func checkAll() {
         check(StandardFolder.allCases.map(\.url) + Self.externalVolumes())
+        refreshClouds()
+    }
+
+    private var discovery: Task<Void, Never>?
+
+    func refreshClouds() {
+        discovery?.cancel()
+        discovery = Task {
+            let found = await Task.detached { CloudFolder.discover() }.value
+            guard !Task.isCancelled else { return }
+            clouds = found
+            check(found.map(\.url))
+        }
     }
 
     static func externalVolumes() -> [URL] {
@@ -52,20 +63,16 @@ final class FolderAccess {
     }
 
     func check(_ folders: [URL]) {
+        pending.formUnion(folders)
         guard !isChecking else { return }
         isChecking = true
-        statuses.removeAll()
         Task {
-            for folder in folders {
+            while let folder = pending.popFirst() {
                 statuses[folder] = .checking
-                let status: Status = await Task.detached {
-                    guard let directory = opendir(folder.path) else {
-                        return errno == EACCES || errno == EPERM ? .denied : .unavailable
-                    }
-                    closedir(directory)
-                    return .granted
+                let cloud = clouds.contains { $0.url == folder }
+                statuses[folder] = await Task.detached {
+                    CloudFolder.status(for: folder, requireWrite: cloud)
                 }.value
-                statuses[folder] = status
             }
             isChecking = false
         }
@@ -116,6 +123,7 @@ struct PermissionSettings: View {
                 }
             }
             folderAccessSection
+            cloudSection
         }
         .formStyle(.grouped)
         .onAppear(perform: refresh)
@@ -161,6 +169,54 @@ struct PermissionSettings: View {
         }
     }
 
+    private var cloudSection: some View {
+        Section("Cloud Folders") {
+            ForEach(folderAccess.clouds) { folder in
+                HStack {
+                    VStack(alignment: .leading) {
+                        if let account = folder.account {
+                            Text("Google Drive")
+                            Text(verbatim: account + " · " + folder.url.lastPathComponent)
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("iCloud Drive")
+                        }
+                    }
+                    Spacer()
+                    folderStatus(for: folder.url)
+                    Button {
+                        requestAccess(folder.url)
+                    } label: {
+                        Image(systemName: "folder.badge.plus")
+                    }
+                    .help("Request Folder Access")
+                    .accessibilityLabel("Request Folder Access")
+                }
+                .help(folder.url.path)
+            }
+            if !folderAccess.clouds.contains(where: { $0.account != nil }) {
+                LabeledContent("Google Drive") {
+                    SettingsStatus(title: "Not Detected", isPositive: false)
+                }
+            }
+            Button("Check Cloud Access", systemImage: "arrow.clockwise") {
+                folderAccess.refreshClouds()
+            }.disabled(folderAccess.isChecking)
+        }
+    }
+
+    private func requestAccess(_ folder: URL) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = false
+        panel.directoryURL = folder
+        panel.begin { response in
+            guard response == .OK else { return }
+            folderAccess.refreshClouds()
+        }
+    }
+
     @ViewBuilder
     private func folderStatus(for folder: URL) -> some View {
         switch folderAccess.statuses[folder] {
@@ -168,6 +224,8 @@ struct PermissionSettings: View {
             Label("Checking Access…", systemImage: "hourglass").foregroundStyle(.secondary)
         case .granted:
             SettingsStatus(title: "Granted", isPositive: true)
+        case .readOnly:
+            SettingsStatus(title: "Read Only", isPositive: false)
         case .denied:
             SettingsStatus(title: "Not Granted", isPositive: false)
         case .unavailable:
@@ -181,5 +239,6 @@ struct PermissionSettings: View {
         extensionEnabled = FIFinderSyncController.isExtensionEnabled
         accessibilityEnabled = AXIsProcessTrusted()
         externalVolumes = FolderAccess.externalVolumes()
+        folderAccess.refreshClouds()
     }
 }

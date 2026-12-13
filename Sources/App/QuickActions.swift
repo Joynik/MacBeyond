@@ -3,6 +3,8 @@ import IOKit.pwr_mgt
 import SwiftUI
 
 enum QuickAction: String, Identifiable {
+    case restartFinder = "Restart Finder…"
+    case restartDock = "Restart Dock…"
     case activityMonitor = "Open Activity Monitor"
     case shortcuts = "Show Keyboard Shortcuts"
     case darkMode = "Dark Mode"
@@ -60,6 +62,8 @@ enum QuickAction: String, Identifiable {
     }
 
     private static let icons: [Self: String] = [
+        .restartFinder: "face.smiling",
+        .restartDock: "dock.rectangle",
         .activityMonitor: "waveform.path.ecg",
         .shortcuts: "keyboard",
         .trueTone: "sun.horizon",
@@ -99,7 +103,12 @@ enum QuickAction: String, Identifiable {
         ]
         + [("Power", [.lowPower, .awake]), ("Sound", [.muteSound, .muteMicrophone])]
         + [("Cleaning", [.cat, .cleanDisplay, .emptyTrash, .eject])]
-        + [("Applications", [.activityMonitor, .quitAll, .quitOthers])]
+        + [
+            (
+                "Applications",
+                [.activityMonitor, .quitAll, .quitOthers, .restartFinder, .restartDock]
+            )
+        ]
         + [("Windows", windowActions)]
         + [("Notifications", [.clearAll, .clearVisible])]
 }
@@ -224,6 +233,7 @@ final class QuickActions {
             default: try await SystemQuickActions.run(action, language: language)
             }
         } catch {
+            ErrorLog.record(action.rawValue, error)
             let alert = NSAlert()
             alert.alertStyle = .warning
             alert.messageText = language.text(action.rawValue)

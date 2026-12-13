@@ -3,15 +3,38 @@ import ApplicationServices
 import Carbon.HIToolbox
 
 @MainActor
+@Observable
+final class MenuPresence {
+    var inserted = true
+    var reopenCount = 0
+}
+
+@MainActor
 final class FinderActions: NSObject, NSApplicationDelegate {
+    let presence = MenuPresence()
+
+    func applicationShouldHandleReopen(
+        _ sender: NSApplication, hasVisibleWindows flag: Bool
+    ) -> Bool {
+        presence.inserted = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+            self.presence.inserted = true
+            self.presence.reopenCount += 1
+        }
+        return false
+    }
+
     let keyboard = KeyboardSwitcher()
     let quickActions = QuickActions()
     let hotkeys = CommandHotkeys()
     let folderAccess = FolderAccess()
+    private lazy var services = FinderServices(items: itemActions)
     private let itemActions = FinderItemActions()
     private var watcher: DispatchSourceFileSystemObject?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.servicesProvider = services
+        ServiceVisibility.start()
         let defaults = UserDefaults.standard
         do {
             let theme = defaults.string(forKey: "settingsTheme").flatMap(
@@ -25,6 +48,9 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         keyboard.configure(preferences.keyboard ?? KeyboardPreferences())
         keyboard.configureGuide(preferences.shortcutGuide ?? ShortcutGuidePreferences())
         keyboard.trackActiveApps()
+        itemActions.cutShortcut.pasteHandler = { [weak self] revision in
+            Task { self?.pasteFile(revision: revision) }
+        }
         itemActions.cutShortcut.commandHandler = { [weak self] event in
             self?.handleHotkey(event) ?? false
         }
@@ -51,6 +77,21 @@ final class FinderActions: NSObject, NSApplicationDelegate {
     func applicationDidBecomeActive(_ notification: Notification) {
         keyboard.refresh()
         itemActions.refreshShortcut()
+    }
+
+    private func pasteFile(revision: Int) {
+        do {
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
+            else { return }
+            let folder = try FinderHotkeySelection.folder()
+            let board = NSPasteboard.general
+            guard revision == board.changeCount else { return }
+            let item = try FinderPaste.save(
+                board, in: folder, language: Preferences.load().language ?? .system)
+            selectForRename(item, in: folder)
+        } catch {
+            presentError(error, title: "Could Not Perform Finder Action")
+        }
     }
 
     private func handleHotkey(_ event: CGEvent) -> Bool {
@@ -86,12 +127,18 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         guard preferences.shows(action) else { return }
         do {
             let allowsFolder = action == .copyPath || action == .terminal
-            guard let url = try FinderHotkeySelection.url(allowsFolder: allowsFolder) else {
-                return
-            }
+            let targets =
+                action == .invertSelection
+                ? [try FinderHotkeySelection.folder()]
+                : try FinderHotkeySelection.urls(allowsFolder: allowsFolder)
+            guard let url = targets.first else { return }
             switch action {
-            case .copyPath: handle(FinderRequest(copyPath: true, folder: url))
+            case .copyPath:
+                handle(
+                    FinderRequest(
+                        copyPath: true, additionalItems: Array(targets.dropFirst()), folder: url))
             case .terminal:
+                guard targets.count == 1 else { return }
                 handle(FinderRequest(terminal: preferences.terminal ?? .warp, folder: url))
             default:
                 guard
@@ -99,7 +146,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                         $0.menuAction == action
                     })
                 else { return }
-                handleItem(command, url: url, preferences: preferences)
+                handleItem(command, urls: targets, preferences: preferences)
             }
         } catch {
             presentError(error, title: "Could Not Perform Finder Action")
@@ -132,18 +179,33 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func handleExtra(_ request: FinderRequest, preferences: Preferences) {
+        Task {
+            do { try await itemActions.performExtra(request, preferences: preferences) } catch {
+                presentError(error, title: "Could Not Perform Finder Action")
+            }
+        }
+    }
+
     private func handle(_ request: FinderRequest) {
         let preferences = Preferences.load()
+        if request.format != nil || request.applicationID != nil || request.toggleHidden == true {
+            handleExtra(request, preferences: preferences)
+            return
+        }
         if let command = request.itemCommand {
-            handleItem(command, url: request.folder, preferences: preferences)
+            handleItem(command, urls: request.targets, preferences: preferences)
             return
         }
         if request.copyPath == true {
-            guard preferences.shows(.copyPath), request.folder.isFileURL else { return }
-            let pasteboard = NSPasteboard.general
-            pasteboard.clearContents()
-            if !pasteboard.setString(request.folder.path, forType: .string) {
-                presentError(CocoaError(.fileWriteUnknown), title: "Could Not Copy Path")
+            guard preferences.shows(.copyPath), request.targets.allSatisfy(\.isFileURL) else {
+                return
+            }
+            do {
+                try FinderClipboardItem.copyText(
+                    request.targets.map(\.path).joined(separator: "\n"))
+            } catch {
+                presentError(error, title: "Could Not Copy Path")
             }
             return
         }
@@ -164,15 +226,8 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             }),
             request.folder.isFileURL
         else { return }
-        let folder = request.folder.resolvingSymlinksInPath()
-        let path = folder.path
-        let cloudPaths = ["/Library/CloudStorage", "/Library/Mobile Documents"]
-        guard !cloudPaths.contains(where: { path.hasSuffix($0) || path.contains($0 + "/") }),
-            let info = try? folder.resourceValues(forKeys: [.volumeIsLocalKey, .isDirectoryKey]),
-            info.volumeIsLocal == true, info.isDirectory == true
-        else { return }
-
         do {
+            let folder = try FinderFileTransfer.localDirectory(request.folder)
             let item = try CreateItem.run(
                 preset, in: folder, language: preferences.language ?? .system)
             selectForRename(item, in: folder)
@@ -181,11 +236,11 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func handleItem(_ command: FinderItemCommand, url: URL, preferences: Preferences) {
-        guard preferences.shows(command.menuAction), url.isFileURL else { return }
+    private func handleItem(_ command: FinderItemCommand, urls: [URL], preferences: Preferences) {
+        guard preferences.shows(command.menuAction), urls.allSatisfy(\.isFileURL) else { return }
         Task {
             do {
-                try await itemActions.perform(command, url: url)
+                try await itemActions.perform(command, urls: urls)
             } catch {
                 presentError(error, title: "Could Not Perform Finder Action")
             }
@@ -199,12 +254,15 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             finder.bundleIdentifier == "com.apple.finder"
         else { return }
         for isDown in [true, false] {
-            CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: isDown)?
-                .postToPid(finder.processIdentifier)
+            let event = CGEvent(
+                keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Return), keyDown: isDown)
+            event?.setIntegerValueField(.eventSourceUserData, value: TypingActions.renameMarker)
+            event?.postToPid(finder.processIdentifier)
         }
     }
 
     private func presentError(_ error: Error, title: String = "Could not create the item") {
+        ErrorLog.record(title, error)
         let alert = NSAlert(error: error)
         alert.messageText = (Preferences.load().language ?? .system).text(
             title)

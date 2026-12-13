@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+### Added
+
+- Choose Finder actions and macOS Services independently. Open selections with chosen apps, toggle
+  hidden files, copy paths in six formats and calculate eight optional checksums.
+- Open Finder items with Return and assign a rename key. Add favorite folders to the menu bar and
+  file transfer dialogs, with optional keyboard shortcuts.
+- Paste plain text with configurable shortcuts and app exclusions. Select or remember a keyboard
+  layout for each app.
+- Restart Finder or Dock after confirmation.
+- Choose one layout switching mode. Only the active mode controls indicators and menu actions.
+- Manage additional keyboard layouts from the menu bar and optionally activate them when added.
+- Request and check read and write access to iCloud Drive and Google Drive in Permissions.
+- Invert the selection in Finder and copy names or paths one per line. Cut, copy, move and create
+  symbolic links for multiple items.
+- Optionally paste text and images into Finder as uniquely named TXT and PNG files with Command-V.
+- Offer Finder actions in local iCloud Drive and Google Drive folders when Finder allows extensions.
+- Optionally fill and restore windows with the green button and require two presses of Command-Q
+  within one second to quit an app.
+- Keep a bounded error log for MacBeyond and its Finder extension in
+  `~/.config/macbeyond/errors.log`.
+- Show the confirmed keyboard language in the center of the active display. Preview and adjust the
+  indicator’s size, duration and background transparency in Keyboard settings.
+- Optionally hide the macOS language indicator system-wide.
+
+### Changed
+
+- Group SHA-256 and all other checksums in the Copy Hash submenu in Finder.
+
+### Fixed
+
+- Preserve native icons for mounted drives in the Finder sidebar.
+- Track hidden file toggles when Finder leaves its saved preference unchanged.
+- Reopen MacBeyond to restore its menu item and open settings.
+
 ## 0.1.2 — 2026-12-12
 
 ### Fixed

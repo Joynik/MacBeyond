@@ -1,14 +1,18 @@
-import ServiceManagement
 import SwiftUI
 
 @main
 struct MacBeyondApp: App {
     @NSApplicationDelegateAdaptor(FinderActions.self) private var finderActions
     @State private var language = Preferences.load().language ?? .system
+    @Environment(\.openSettings) private var openSettings
+
     var body: some Scene {
-        MenuBarExtra {
+        @Bindable var presence = finderActions.presence
+        MenuBarExtra(isInserted: $presence.inserted) {
             Group {
                 SettingsMenu()
+                FavoriteMenu(favorites: finderActions.hotkeys.favorites)
+                ExtraLayoutMenu(switcher: finderActions.keyboard, language: language)
                 QuickActionsMenu(
                     actions: finderActions.quickActions, keyboard: finderActions.keyboard,
                     language: language)
@@ -16,6 +20,12 @@ struct MacBeyondApp: App {
             .environment(\.locale, language.locale)
         } label: {
             Image("MacBeyondGlyph").renderingMode(.template).accessibilityLabel("MacBeyond")
+        }
+        .onChange(of: presence.reopenCount) {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate()
+            openSettings()
+            DispatchQueue.main.async { SettingsWindowObserver.reveal() }
         }
         Settings {
             SettingsView(
@@ -58,19 +68,24 @@ private enum SettingsSection: CaseIterable {
         case .general:
             ["Launch at Login", "Open Login Items", "Language"]
                 + ["Appearance", "Theme", "Liquid Glass"]
+                + ["Window and Quit Behavior"]
+                + ["Maximize with Green Button", "Press ⌘Q Twice to Quit"]
         case .finder:
             ["Create Menu", "Presets", "Add Preset…", "Extension", "Icon", "Finder Extension"]
                 + ["Open in Terminal", "Default Terminal", "Warp", "Rex", "cmux"]
                 + ["Terminal (macOS)", "Copy Path", "Finder Menu Order"]
+                + ["Favorite Folders", "Services", "Finder Keyboard"]
                 + FinderMenuAction.allCases.map(\.title)
         case .keyboard:
             ["Switch Keyboard Layouts", "Shortcut", "Input Sources", "Fn / Globe"]
+                + ["Additional Layouts", "App Layouts", "Paste Without Formatting"]
                 + ["Shortcut Guide", "Keyboard Shortcuts", "Activation Key"]
         case .quickActions:
             QuickAction.groups.flatMap { [$0.0] + $0.1.map(\.rawValue) }
         case .hotkeys: HotkeyCommand.all.map(\.title)
         case .permissions:
             ["Finder Extension", "Accessibility", "Files and Folders", "finder.rename.help"]
+                + ["Cloud Folders", "iCloud Drive", "Google Drive", "Check Cloud Access"]
         }
     }
 
@@ -106,7 +121,7 @@ private struct SettingsMenu: View {
 }
 
 extension SettingsTheme {
-    fileprivate var title: LocalizedStringKey {
+    var title: LocalizedStringKey {
         switch self {
         case .system: "System Appearance"
         case .light: "Light Appearance"
@@ -299,99 +314,5 @@ private struct SettingsView: View {
             CommandHotkeySettings(hotkeys: hotkeys, keyboard: keyboard, language: language)
         case .permissions: PermissionSettings(folderAccess: folderAccess)
         }
-    }
-}
-
-private struct GeneralSettings: View {
-    @Binding var language: AppLanguage
-    @Binding var theme: SettingsTheme
-    @Binding var liquidGlass: Bool
-    @State private var loginStatus = SMAppService.mainApp.status
-    @State private var error: String?
-
-    var body: some View {
-        Form {
-            Section("Startup") {
-                Toggle(
-                    isOn: Binding(
-                        get: { loginStatus == .enabled || loginStatus == .requiresApproval },
-                        set: setLogin
-                    )
-                ) {
-                    Label("Launch at Login", systemImage: "power")
-                }
-                .toggleStyle(.switch)
-                if loginStatus == .requiresApproval {
-                    Button("Open Login Items", systemImage: "arrow.up.right.square") {
-                        SMAppService.openSystemSettingsLoginItems()
-                    }
-                }
-            }
-            Section("Language") {
-                Picker(
-                    "Interface Language", selection: Binding(get: { language }, set: setLanguage)
-                ) {
-                    Text("System Language").tag(AppLanguage.system)
-                    Text(verbatim: "English").tag(AppLanguage.english)
-                    Text(verbatim: "Русский").tag(AppLanguage.russian)
-                    Text(verbatim: "Українська").tag(AppLanguage.ukrainian)
-                }
-            }
-            Section("Appearance") {
-                Picker(selection: Binding(get: { theme }, set: setTheme)) {
-                    ForEach(SettingsTheme.allCases, id: \.self) { option in
-                        Text(option.title).tag(option)
-                    }
-                } label: {
-                    Label("Theme", systemImage: "circle.lefthalf.filled")
-                }
-                Toggle(isOn: Binding(get: { liquidGlass }, set: setGlass)) {
-                    Label("Liquid Glass", systemImage: "sparkle")
-                }
-                .toggleStyle(.switch)
-            }
-            if let error { SettingsError(message: error) }
-        }
-        .formStyle(.grouped)
-        .onAppear { loginStatus = SMAppService.mainApp.status }
-    }
-
-    private func setLanguage(_ selection: AppLanguage) {
-        if savePreference({ $0.language = selection }) { language = selection }
-    }
-
-    private func setTheme(_ selection: SettingsTheme) {
-        if savePreference({ $0.theme = selection }) { theme = selection }
-    }
-
-    private func setGlass(_ enabled: Bool) {
-        if savePreference({ $0.liquidGlass = enabled }) { liquidGlass = enabled }
-    }
-
-    private func savePreference(_ update: (inout Preferences) -> Void) -> Bool {
-        var preferences = Preferences.load()
-        update(&preferences)
-        do {
-            try preferences.save()
-            error = nil
-            return true
-        } catch {
-            self.error = error.localizedDescription
-            return false
-        }
-    }
-
-    private func setLogin(_ enabled: Bool) {
-        do {
-            if enabled {
-                try SMAppService.mainApp.register()
-            } else {
-                try SMAppService.mainApp.unregister()
-            }
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-        loginStatus = SMAppService.mainApp.status
     }
 }

@@ -1,7 +1,9 @@
 import Foundation
 
 enum CreateItem {
-    static func run(_ preset: Preset, in folder: URL, language: AppLanguage) throws -> URL {
+    static func run(
+        _ preset: Preset, in folder: URL, language: AppLanguage, contents: Data = Data()
+    ) throws -> URL {
         let fileManager = FileManager.default
         let title = preset.title(in: language)
         for number in 1...10_000 {
@@ -20,7 +22,7 @@ enum CreateItem {
                     try fileManager.createDirectory(
                         at: destination, withIntermediateDirectories: false)
                 } else {
-                    try Data().write(to: destination, options: .withoutOverwriting)
+                    try contents.write(to: destination, options: .withoutOverwriting)
                 }
                 return destination
             } catch let error as CocoaError where error.code == .fileWriteFileExists {

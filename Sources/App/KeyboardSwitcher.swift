@@ -3,31 +3,6 @@ import ApplicationServices
 import Carbon.HIToolbox
 import CoreGraphics
 
-struct KeyboardSource: Identifiable {
-    let source: TISInputSource
-
-    var id: String { property(kTISPropertyInputSourceID) }
-    var name: String { property(kTISPropertyLocalizedName) }
-
-    private func property(_ key: CFString) -> String {
-        guard let value = TISGetInputSourceProperty(source, key) else { return "" }
-        return Unmanaged<CFString>.fromOpaque(value).takeUnretainedValue() as String
-    }
-
-    static func enabled() -> [Self] {
-        let category = kTISPropertyInputSourceCategory as String
-        let selectable = kTISPropertyInputSourceIsSelectCapable as String
-        let enabled = kTISPropertyInputSourceIsEnabled as String
-        guard let keyboard = kTISCategoryKeyboardInputSource else { return [] }
-        let yes = true
-        let filter = [category: keyboard, selectable: yes, enabled: yes] as CFDictionary
-        guard let values = TISCreateInputSourceList(filter, false)?.takeRetainedValue(),
-            let sources = values as? [TISInputSource]
-        else { return [] }
-        return sources.map(Self.init).filter { !$0.id.isEmpty }
-    }
-}
-
 @MainActor
 @Observable
 final class KeyboardSwitcher {
@@ -37,25 +12,50 @@ final class KeyboardSwitcher {
         (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
         | (1 << CGEventType.flagsChanged.rawValue)
 
+    private(set) var indicatorUpdateFailed = false
+    private(set) var systemIndicatorHidden = false
     private(set) var preferences = KeyboardPreferences()
     private(set) var guidePreferences = ShortcutGuidePreferences()
     private(set) var guideHasAccessibility = false
+    let extraLayouts = ExtraLayouts()
     private let guide = ShortcutGuide()
     var isRecordingShortcut = false
     private(set) var sources: [KeyboardSource] = []
     private(set) var listening = false
     private(set) var canListen = false
+    private(set) var fnSwitchesLayouts = false
     private(set) var fnAssigned: Bool?
     private(set) var selectionFailed = false
+    var handlesFn: Bool { preferences.keyCode == 63 && shouldListen && listening }
     var shouldListen: Bool {
-        preferences.enabled && canListen && !(preferences.keyCode == 63 && fnAssigned == true)
+        let conflict = preferences.keyCode == 63 && fnAssigned == true
+        return preferences.mode == .macBeyond && preferences.hasShortcut && canListen && !conflict
     }
     private var tap: CFMachPort?
     private var runLoopSource: CFRunLoopSource?
+    private let centerBadge = LanguageBadge()
+    private var feedback: Task<Void, Never>?
+    private var pendingID: String?
     private var press = KeyboardPress()
 
+    init() {
+        let name = Notification.Name(kTISNotifyEnabledKeyboardInputSourcesChanged as String)
+        DistributedNotificationCenter.default().addObserver(
+            self, selector: #selector(layoutsChanged),
+            name: name, object: nil)
+    }
+
+    @objc private func layoutsChanged(_ notification: Notification) {
+        sources = KeyboardSource.enabled()
+    }
+
     func configure(_ preferences: KeyboardPreferences) {
+        cancelFeedback()
+        let changingMode = self.preferences.mode != preferences.mode
         self.preferences = preferences
+        if changingMode || preferences.hideSystemBadge != nil {
+            applyIndicatorPreference()
+        }
         press.cancel()
         selectionFailed = false
         refresh()
@@ -75,10 +75,12 @@ final class KeyboardSwitcher {
 
     func refresh() {
         sources = KeyboardSource.enabled()
+        systemIndicatorHidden = Self.readIndicatorHidden()
         canListen = CGPreflightListenEventAccess()
         let value =
             CFPreferencesCopyAppValue(
                 "AppleFnUsageType" as CFString, "com.apple.HIToolbox" as CFString) as? NSNumber
+        fnSwitchesLayouts = value?.intValue == 1
         fnAssigned = value.map { $0.intValue != 0 }
 
         guideHasAccessibility = AXIsProcessTrusted()
@@ -144,7 +146,7 @@ final class KeyboardSwitcher {
         if guidePreferences.enabled && guideHasAccessibility {
             guide.handle(type, event: event, settings: guidePreferences)
         }
-        if shouldListen { handleLayoutSwitch(type, event: event) }
+        if shouldListen && !KeyField.isRecording { handleLayoutSwitch(type, event: event) }
     }
 
     private func handleLayoutSwitch(_ type: CGEventType, event: CGEvent) {
@@ -207,13 +209,89 @@ final class KeyboardSwitcher {
     }
 
     private func selectNext() {
-        let current = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue()
+        let pending = pendingID
+        cancelFeedback(keepCenter: true)
         let sources = KeyboardSource.enabled()
         guard
             let id = preferences.nextSource(
-                after: current.map { KeyboardSource(source: $0).id }, available: sources.map(\.id)),
+                after: KeyboardSource.currentID, pending: pending, available: sources.map(\.id)),
             let source = sources.first(where: { $0.id == id })
-        else { return }
+        else {
+            centerBadge.hide()
+            return
+        }
         selectionFailed = TISSelectInputSource(source.source) != noErr
+        guard !selectionFailed else {
+            centerBadge.hide()
+            return
+        }
+        pendingID = id
+        let pid = NSWorkspace.shared.frontmostApplication?.processIdentifier
+        feedback = Task {
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(15))
+                guard !Task.isCancelled else { return }
+                if KeyboardSource.currentID == id {
+                    pendingID = nil
+                    guard preferences.showsBadge else { return }
+                    await showCenter(source.languageCode, pid: pid)
+                    return
+                }
+            }
+            pendingID = nil
+            centerBadge.hide()
+            selectionFailed = true
+        }
+    }
+
+}
+
+extension KeyboardSwitcher {
+    func previewBadge() {
+        guard preferences.showsBadge, pendingID == nil else { return }
+        feedback?.cancel()
+        feedback = Task {
+            guard !Task.isCancelled else { return }
+            await showCenter("EN", pid: nil)
+        }
+    }
+
+    private func showCenter(_ code: String?, pid: pid_t?) async {
+        guard preferences.showsBadge, let code,
+            centerBadge.showCentered(
+                code, pid: pid, opacity: preferences.badgeOpacity, scale: preferences.badgeScale)
+        else {
+            centerBadge.hide()
+            return
+        }
+        try? await Task.sleep(for: .milliseconds(preferences.holdMilliseconds))
+        if !Task.isCancelled { await centerBadge.fade() }
+    }
+
+    private func cancelFeedback(keepCenter: Bool = false) {
+        if !keepCenter { centerBadge.hide() }
+        feedback?.cancel()
+        feedback = nil
+        pendingID = nil
+    }
+}
+
+extension KeyboardSwitcher {
+    private static let indicatorKey = "TSMLanguageIndicatorEnabled"
+
+    private static func readIndicatorHidden() -> Bool {
+        (SystemQuickActions.systemPreference(indicatorKey) as? NSNumber)?.boolValue == false
+    }
+
+    private func applyIndicatorPreference() {
+        let hidden = preferences.hidesSystemBadge
+        indicatorUpdateFailed = false
+        guard Self.readIndicatorHidden() != hidden else { return }
+        CFPreferencesSetValue(
+            Self.indicatorKey as CFString, hidden ? kCFBooleanFalse : nil,
+            kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        let synced = CFPreferencesSynchronize(
+            kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+        indicatorUpdateFailed = !synced || Self.readIndicatorHidden() != hidden
     }
 }

@@ -4,8 +4,15 @@ struct FinderRequest: Codable {
     var presetID: String?
     var terminal: FinderTerminal?
     var copyPath: Bool?
+    var format: FileFormat?
+    var applicationID: String?
+    var toggleHidden: Bool?
     var itemCommand: FinderItemCommand?
+    var additionalItems: [URL]?
     let folder: URL
+
+    var targets: [URL] { [folder] + (additionalItems ?? []) }
+    private static let maximumSize = 4 * 1024 * 1024
 
     static let directory = Preferences.supportDirectory.appending(
         path: "Requests", directoryHint: .isDirectory)
@@ -13,7 +20,12 @@ struct FinderRequest: Codable {
     func enqueue() throws -> URL {
         let name = UUID().uuidString + ".json"
         let location = Self.directory.appending(path: name)
-        try JSONEncoder().encode(self).write(to: location, options: .atomic)
+        let data = try JSONEncoder().encode(self)
+        guard data.count <= Self.maximumSize else { throw CocoaError(.fileReadTooLarge) }
+        try FileManager.default.createDirectory(
+            at: Self.directory, withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try data.write(to: location, options: .atomic)
         return location
     }
 
@@ -38,7 +50,7 @@ struct FinderRequest: Codable {
             throw CocoaError(.fileReadUnknown)
         }
         var request: Self?
-        if size <= 16_384, (0...60).contains(now.timeIntervalSince(modified)) {
+        if size <= maximumSize, (0...60).contains(now.timeIntervalSince(modified)) {
             let data = try Data(contentsOf: file)
             request = try? JSONDecoder().decode(Self.self, from: data)
         }

@@ -15,7 +15,9 @@ struct HotkeyCommand: Identifiable {
     var icon: String { quickAction?.icon() ?? finderAction?.icon ?? "keyboard" }
 
     static let quick = QuickAction.groups.flatMap { $0.1 }.map { Self(quickAction: $0) }
-    static let finder = FinderMenuAction.allCases.filter { $0 != .create }.map {
+    static let finder = FinderMenuAction.allCases.filter {
+        ![.create, .tools, .openWith, .hashes, .pathAs].contains($0)
+    }.map {
         Self(finderAction: $0)
     }
     static let all = quick + finder
@@ -24,6 +26,7 @@ struct HotkeyCommand: Identifiable {
 @MainActor @Observable
 final class CommandHotkeys {
     private(set) var assignments: [String: CommandHotkey] = [:]
+    private(set) var favorites: [FavoriteFolder] = []
     private var visible = Set<FinderMenuAction>()
     private var observer: NSObjectProtocol?
 
@@ -38,6 +41,7 @@ final class CommandHotkeys {
     }
 
     private func refresh(_ preferences: Preferences) {
+        favorites = preferences.finderOptions.activeFavorites
         assignments = preferences.commandHotkeys ?? [:]
         visible = Set(FinderMenuAction.allCases.filter { preferences.shows($0) })
     }
@@ -71,6 +75,7 @@ final class CommandHotkeys {
     ) -> Bool {
         let key = shortcut.keyCode
         let flags = shortcut.modifiers
+        if preferences.conflictsWithExtra(shortcut) { return true }
         if shortcut.conflicts(with: preferences.keyboard, guide: preferences.shortcutGuide) {
             return true
         }
@@ -183,6 +188,7 @@ struct CommandHotkeySettings: View {
         } catch is HotkeyError {
             error = language.text("Shortcut Already in Use")
         } catch {
+            ErrorLog.record("Save CommandHotkeys settings", error)
             self.error = error.localizedDescription
         }
     }
