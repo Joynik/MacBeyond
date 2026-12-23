@@ -31,6 +31,10 @@ struct FinderClipboardItem: Codable {
     var canOfferPaste: Bool { matchesSource(allowInaccessible: true) }
 
     private func matchesSource(allowInaccessible: Bool) -> Bool {
+        matches(source, allowInaccessible: allowInaccessible)
+    }
+
+    func matches(_ source: URL, allowInaccessible: Bool = false) -> Bool {
         guard source.isFileURL else { return false }
         var info = stat()
         guard lstat(source.path, &info) == 0 else {
@@ -73,7 +77,12 @@ struct FinderClipboardItem: Codable {
         readAll(from: board).first
     }
 
-    static func readAll(from board: NSPasteboard = .general) -> [Self] {
+    static func readAll(
+        from board: NSPasteboard = .general,
+        ifUnchanged revision: Int? = nil
+    ) -> [Self] {
+        let initial = board.changeCount
+        if let revision, revision != initial { return [] }
         guard board.types?.contains(type) == true, let items = board.pasteboardItems else {
             return []
         }
@@ -89,7 +98,7 @@ struct FinderClipboardItem: Codable {
             }
             result.append(transfer)
         }
-        return result
+        return board.changeCount == initial ? result : []
     }
 }
 
@@ -109,6 +118,10 @@ enum FinderItemCommand: Int, Codable, CaseIterable {
         case .copySHA256: .copySHA256
         case .copySymbolicLink, .pasteSymbolicLink: .symbolicLink
         }
+    }
+
+    static func forSelection(_ action: FinderMenuAction) -> Self? {
+        allCases.first { $0 != .paste && $0 != .pasteSymbolicLink && $0.menuAction == action }
     }
 
     var title: String {

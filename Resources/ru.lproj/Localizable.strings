@@ -275,3 +275,5 @@
 "Plain Text" = "Без форматирования";
 "Exceptions" = "Исключения";
 "Add Exception…" = "Добавить исключение…";
+
+"Check these destinations:" = "Проверьте файлы в папке назначения:";

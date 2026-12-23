@@ -26,22 +26,60 @@ enum FinderFileTransfer {
     }
 
     static func transfer(_ sources: [URL], to folder: URL, move: Bool) throws {
-        let destinations = try sources.map { try destination(for: $0, in: folder) }
+        let items = try sources.map { try FinderClipboardItem(.cut, source: $0) }
+        try transfer(items, to: folder, move: move)
+    }
+
+    static func transfer(
+        _ items: [FinderClipboardItem], to folder: URL, move: Bool,
+        relocate: (URL, URL) throws -> Void = FileManager.default.moveItem(at:to:)
+    ) throws {
+        let directory = try localDirectory(folder)
+        guard items.allSatisfy(\.sourceMatches) else { throw CocoaError(.fileReadNoSuchFile) }
+        let destinations = try items.map { try destination(for: $0.source, in: directory) }
         guard Set(destinations).count == destinations.count else {
             throw CocoaError(.fileWriteFileExists)
         }
-        for (source, destination) in zip(sources, destinations) {
-            if move {
-                try FileManager.default.moveItem(at: source, to: destination)
-            } else {
-                try FileManager.default.copyItem(at: source, to: destination)
+        var completed = [(FinderClipboardItem, URL)]()
+        do {
+            for (item, destination) in zip(items, destinations) {
+                guard item.sourceMatches else { throw CocoaError(.fileReadNoSuchFile) }
+                if move {
+                    try relocate(item.source, destination)
+                } else {
+                    try FileManager.default.copyItem(at: item.source, to: destination)
+                }
+                completed.append((item, destination))
             }
+        } catch {
+            var remaining = [String]()
+            for (item, destination) in completed.reversed() {
+                // Cross-volume moves change identity. Never undo an unverified move.
+                guard move, item.matches(destination),
+                    renamex_np(destination.path, item.source.path, UInt32(RENAME_EXCL)) == 0
+                else {
+                    remaining.append(destination.path)
+                    continue
+                }
+            }
+            guard !remaining.isEmpty else { throw error }
+            throw PartialTransfer(cause: error, paths: remaining)
         }
     }
 
-    private static func destination(for source: URL, in folder: URL) throws -> URL {
+    struct PartialTransfer: LocalizedError {
+        let cause: Error
+        let paths: [String]
+
+        var errorDescription: String? { cause.localizedDescription }
+        var recoverySuggestion: String? {
+            let title = (Preferences.load().language ?? .system).text("Check these destinations:")
+            return ([title] + paths).joined(separator: "\n")
+        }
+    }
+
+    private static func destination(for source: URL, in directory: URL) throws -> URL {
         _ = try localDirectory(source.deletingLastPathComponent())
-        let directory = try localDirectory(folder)
         let destination = directory.appending(path: source.lastPathComponent)
         let resolvedSource = source.resolvingSymlinksInPath().standardizedFileURL
         guard source.standardizedFileURL != destination,
