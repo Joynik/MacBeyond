@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+## 0.2.1 — 2026-12-23
+
+### Fixed
+
+- Check all sources before a Finder transfer. Restore verified moves after a failure and report
+  destinations that need attention.
+- Reject stale Finder paste requests when the clipboard changes.
+- Keep global shortcuts inactive while recording a new shortcut.
+- Copy SHA-256 checksums for multiple files with a single shortcut.
+- Limit terminal launcher runtime and output. Avoid incompatible display controls.
+
+### Changed
+
+- Reduce work during keyboard input and speed up selection inversion in large Finder folders.
+
 ## 0.2.0 — 2026-12-14
 
 ### Added
