@@ -15,7 +15,7 @@ enum TerminalLauncher {
         let folder = file == nil ? item : item.deletingLastPathComponent()
         let workspace = NSWorkspace.shared
         guard let app = workspace.urlForApplication(withBundleIdentifier: terminal.bundleID) else {
-            let language = Preferences.load().language ?? .system
+            let language = PreferencesStore.shared.current.language ?? .system
             throw CocoaError(
                 .fileNoSuchFile,
                 userInfo: [
@@ -38,13 +38,13 @@ enum TerminalLauncher {
             if let file {
                 arguments += ["--shell=none", "--keep-open", "--"] + readCommand(for: file)
             }
-            try await run(cli, arguments)
+            try await SystemCommand.run(cli.path, arguments, diagnostics: true)
         case .cmux:
             _ = try await workspace.openApplication(at: app, configuration: config)
             let cli = app.appending(path: "Contents/Resources/bin/cmux")
             var arguments = ["new-workspace", "--cwd", folder.path, "--focus", "true"]
             if let file { arguments += ["--command", shellCommand(for: file)] }
-            try await run(cli, arguments)
+            try await SystemCommand.run(cli.path, arguments, diagnostics: true)
         }
     }
 
@@ -129,28 +129,5 @@ enum TerminalLauncher {
         }
         guard let target = url.url else { throw CocoaError(.fileReadInvalidFileName) }
         return target
-    }
-
-    private static func run(_ executable: URL, _ arguments: [String]) async throws {
-        try await Task.detached {
-            let process = Process()
-            let output = Pipe()
-            process.executableURL = executable
-            process.arguments = arguments
-            process.standardOutput = output
-            process.standardError = output
-            try process.run()
-            let response = output.fileHandleForReading.readDataToEndOfFile()
-            process.waitUntilExit()
-            guard process.terminationStatus == 0 else {
-                throw CocoaError(
-                    .executableLoad,
-                    userInfo: [
-                        NSLocalizedDescriptionKey: String(bytes: response, encoding: .utf8)
-                            ?? executable.lastPathComponent
-                    ]
-                )
-            }
-        }.value
     }
 }

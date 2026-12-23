@@ -72,6 +72,7 @@
 		7EE3A8E48F00EBBA5A608E07 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 15242492B4AC388575654BCC /* InfoPlist.strings */; };
 		7EE3E57636F9CCC92F729720 /* TypingActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C06125C56494196923B62E5 /* TypingActions.swift */; };
 		7F42366167EE0D6C0813D6A3 /* Presets.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF58958CAC6BAD1CC00C0B14 /* Presets.swift */; };
+		7FB7ED54FAA8F3B173C5718E /* DisplayControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF671F3A3B83EAFD8AAF80AA /* DisplayControls.swift */; };
 		854503915E5A19C80F432EC1 /* BrandAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E8C1E780F72C88A9C46BDD8D /* BrandAssets.xcassets */; };
 		855BCC8AC37B2A5949BC0E99 /* KeyboardPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */; };
 		88543A01D6B08BEEA99E6B96 /* file.svg in Resources */ = {isa = PBXBuildFile; fileRef = 0BD7976B826D912898BC9C06 /* file.svg */; };
@@ -226,6 +227,7 @@
 		C7821856ACCEAE0B7C736B78 /* folder-plus.svg */ = {isa = PBXFileReference; path = "folder-plus.svg"; sourceTree = "<group>"; };
 		C96E8D8AA67D3601D15C3D83 /* FinderFileTransferTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderFileTransferTests.swift; sourceTree = "<group>"; };
 		CD1152FD8B474761374F51F3 /* WindowQuickActions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowQuickActions.swift; sourceTree = "<group>"; };
+		CF671F3A3B83EAFD8AAF80AA /* DisplayControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayControls.swift; sourceTree = "<group>"; };
 		CF93E6059287334EFA67DDC0 /* MacBeyondApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MacBeyondApp.swift; sourceTree = "<group>"; };
 		D5CC3C2A8ABD51FF01F69698 /* KeyboardPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeyboardPreferences.swift; sourceTree = "<group>"; };
 		D644E435D2B1E7CA3A26A2C7 /* FinderSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FinderSettings.swift; sourceTree = "<group>"; };
@@ -312,6 +314,7 @@
 				3875D6AA74B14F5CADEC3300 /* CloudFolder.swift */,
 				5AAE5196C2CB7522286E7DA2 /* CommandHotkeys.swift */,
 				877059C6767D5E476B1B1EF8 /* CreateItem.swift */,
+				CF671F3A3B83EAFD8AAF80AA /* DisplayControls.swift */,
 				E0D739A4DD140DD3B1D9659A /* ExtraActions.swift */,
 				8D9B4D14249C1BCE08BB4BFB /* ExtraLayoutViews.swift */,
 				BE139DE86019AB0947B8B4B8 /* FileDigests.swift */,
@@ -593,6 +596,7 @@
 				19BEE2D88EA79CAD049ABFAE /* CloudFolder.swift in Sources */,
 				B0B75DBCF9DB521001F7CEB6 /* CommandHotkeys.swift in Sources */,
 				E376CD89BCB854460597CD90 /* CreateItem.swift in Sources */,
+				7FB7ED54FAA8F3B173C5718E /* DisplayControls.swift in Sources */,
 				E757783E85700E28B7586114 /* ErrorLog.swift in Sources */,
 				B2E7D3B3A4F18EB4905ADDE1 /* ExtraActions.swift in Sources */,
 				E7E1A2B40C13A5FA4C980BC3 /* ExtraLayoutViews.swift in Sources */,

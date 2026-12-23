@@ -4,15 +4,16 @@ enum SystemCommand {
     @discardableResult
     static func run(
         _ path: String, _ arguments: [String], capture: Bool = false,
-        timeoutAfter: Duration = .seconds(60)
+        diagnostics: Bool = false, timeoutAfter: Duration = .seconds(60)
     ) async throws -> Data {
         try Task.checkCancellation()
         let process = Process()
         process.executableURL = URL(fileURLWithPath: path)
         process.arguments = arguments
         let output = Pipe()
-        process.standardOutput = capture ? output : FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        let readOutput = capture || diagnostics
+        process.standardOutput = readOutput ? output : FileHandle.nullDevice
+        process.standardError = diagnostics ? output : FileHandle.nullDevice
         try process.run()
         let timeout = Task {
             try await Task.sleep(for: timeoutAfter)
@@ -25,7 +26,7 @@ enum SystemCommand {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let result =
-                        capture ? output.fileHandleForReading.readDataToEndOfFile() : Data()
+                        readOutput ? drain(output.fileHandleForReading, process: process) : Data()
                     process.waitUntilExit()
                     continuation.resume(returning: result)
                 }
@@ -34,7 +35,41 @@ enum SystemCommand {
             if process.isRunning { process.terminate() }
         }
         try Task.checkCancellation()
-        guard process.terminationStatus == 0 else { throw CocoaError(.executableLoad) }
+        guard data.count <= limit else { throw CocoaError(.fileReadTooLarge) }
+        guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+            guard diagnostics, !data.isEmpty,
+                let message = String(bytes: data.prefix(4096), encoding: .utf8)
+            else { throw CocoaError(.executableLoad) }
+            throw CocoaError(.executableLoad, userInfo: [NSLocalizedDescriptionKey: message])
+        }
+        return data
+    }
+
+    private static let limit = 1_048_576
+
+    // A launcher may leave a descendant holding the pipe open after it exits.
+    private static func drain(_ handle: FileHandle, process: Process) -> Data {
+        defer { try? handle.close() }
+        var data = Data()
+        var descriptor = pollfd(fd: handle.fileDescriptor, events: Int16(POLLIN), revents: 0)
+        var buffer = [UInt8](repeating: 0, count: 16384)
+        while true {
+            let ready = poll(&descriptor, 1, 100)
+            if ready == 0 {
+                if process.isRunning { continue }
+                break
+            }
+            if ready < 0 && errno == EINTR { continue }
+            guard ready > 0 else { break }
+            let count = read(descriptor.fd, &buffer, buffer.count)
+            if count < 0 && errno == EINTR { continue }
+            guard count > 0 else { break }
+            data.append(contentsOf: buffer.prefix(count))
+            if data.count > limit {
+                if process.isRunning { process.terminate() }
+                break
+            }
+        }
         return data
     }
 }

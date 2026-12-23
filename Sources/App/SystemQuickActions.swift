@@ -1,5 +1,4 @@
 import AppKit
-import ObjectiveC
 
 @MainActor
 enum SystemQuickActions {
@@ -7,20 +6,10 @@ enum SystemQuickActions {
     private static let cornerBackup = "quickActions.hotCorners"
     private static let fnKey = "com.apple.keyboard.fnState"
     private static let dock = "com.apple.dock" as CFString
-    private static let brightness = dlopen(
-        "/System/Library/PrivateFrameworks/CoreBrightness.framework/CoreBrightness", RTLD_LAZY)
-
-    private static let graphics = dlopen(
-        "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics", RTLD_LAZY)
-    private static let grayscaleGetter = graphics.flatMap { dlsym($0, "CGDisplayUsesForceToGray") }
-    private static let grayscaleSetter = graphics.flatMap { dlsym($0, "CGDisplayForceToGray") }
-
     static func state(_ action: QuickAction) -> Bool? {
         switch action {
         case .darkMode: return systemPreference("AppleInterfaceStyle") as? String == "Dark"
-        case .trueTone: return trueToneClient().flatMap { boolProperty("enabled", on: $0) }
-        case .grayscale: return grayscaleState()
-        case .nightShift: return nightShiftClient().flatMap { nightShiftState(on: $0) }
+        case .trueTone, .grayscale, .nightShift: return DisplayControls.state(action)
         case .lowPower: return ProcessInfo.processInfo.isLowPowerModeEnabled
         case .corners:
             CFPreferencesAppSynchronize(dock)
@@ -42,12 +31,7 @@ enum SystemQuickActions {
                 """
                 tell application "System Events" to tell appearance preferences to set dark mode to not dark mode
                 """)
-        case .trueTone: try toggleTrueTone()
-        case .grayscale: try toggleGrayscale()
-        case .nightShift:
-            guard let client = nightShiftClient(), let current = nightShiftState(on: client)
-            else { throw QuickActionError.unavailable }
-            try setDisplayClientEnabled(!current, on: client)
+        case .trueTone, .grayscale, .nightShift: try DisplayControls.toggle(action)
         case .lowPower:
             let newValue = ProcessInfo.processInfo.isLowPowerModeEnabled ? 0 : 1
             try script(
@@ -153,74 +137,6 @@ enum SystemQuickActions {
         guard CFPreferencesAppSynchronize(dock) else { throw QuickActionError.failed }
         try await SystemCommand.run("/usr/bin/killall", ["Dock"])
         if state(.corners) == true { UserDefaults.standard.removeObject(forKey: cornerBackup) }
-    }
-
-    private static func grayscaleState() -> Bool? {
-        guard let grayscaleGetter, grayscaleSetter != nil else { return nil }
-        return unsafeBitCast(grayscaleGetter, to: (@convention(c) () -> Bool).self)()
-    }
-
-    private static func toggleGrayscale() throws {
-        guard let current = grayscaleState(), let grayscaleSetter
-        else { throw QuickActionError.unavailable }
-        unsafeBitCast(grayscaleSetter, to: (@convention(c) (Bool) -> Void).self)(!current)
-        guard grayscaleState() == !current else { throw QuickActionError.failed }
-    }
-
-    private static func nightShiftClient() -> NSObject? {
-        guard brightness != nil, let type = NSClassFromString("CBBlueLightClient") as? NSObject.Type
-        else { return nil }
-        return type.init()
-    }
-
-    private static func nightShiftState(on client: NSObject) -> Bool? {
-        let selector = NSSelectorFromString("getBlueLightStatus:")
-        guard client.responds(to: selector), let method = client.method(for: selector)
-        else { return nil }
-        let get = unsafeBitCast(
-            method, to: (@convention(c) (AnyObject, Selector, UnsafeMutableRawPointer) -> Bool).self
-        )
-        // CoreBrightness StatusData on arm64 stores enabled at byte 1 and available at byte 32.
-        return withUnsafeTemporaryAllocation(byteCount: 40, alignment: 8) { status in
-            status.initializeMemory(as: UInt8.self, repeating: 0)
-            guard let buffer = status.baseAddress, get(client, selector, buffer), status[32] != 0
-            else { return nil }
-            return status[1] != 0
-        }
-    }
-
-    private static func trueToneClient() -> NSObject? {
-        guard brightness != nil, let type = NSClassFromString("CBTrueToneClient") as? NSObject.Type
-        else { return nil }
-        let client = type.init()
-        guard boolProperty("supported", on: client) == true,
-            boolProperty("available", on: client) == true
-        else { return nil }
-        return client
-    }
-
-    private static func boolProperty(_ name: String, on client: NSObject) -> Bool? {
-        let selector = NSSelectorFromString(name)
-        guard client.responds(to: selector), let method = client.method(for: selector) else {
-            return nil
-        }
-        return unsafeBitCast(method, to: (@convention(c) (AnyObject, Selector) -> Bool).self)(
-            client, selector)
-    }
-
-    private static func toggleTrueTone() throws {
-        guard let client = trueToneClient(), let current = boolProperty("enabled", on: client)
-        else { throw QuickActionError.unavailable }
-        try setDisplayClientEnabled(!current, on: client)
-    }
-
-    private static func setDisplayClientEnabled(_ enabled: Bool, on client: NSObject) throws {
-        let selector = NSSelectorFromString("setEnabled:")
-        guard client.responds(to: selector), let method = client.method(for: selector)
-        else { throw QuickActionError.unavailable }
-        let set = unsafeBitCast(
-            method, to: (@convention(c) (AnyObject, Selector, Bool) -> Bool).self)
-        guard set(client, selector, enabled) else { throw QuickActionError.failed }
     }
 
     private static func confirm(
