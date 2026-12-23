@@ -6,8 +6,8 @@ struct GeneralSettings: View {
     @Binding var language: AppLanguage
     @Binding var theme: SettingsTheme
     @Binding var liquidGlass: Bool
-    @State private var maximize = Preferences.load().maximizeGreenButton ?? false
-    @State private var protect = Preferences.load().protectQuit ?? false
+    @State private var maximize = PreferencesStore.shared.current.maximizeGreenButton ?? false
+    @State private var protect = PreferencesStore.shared.current.protectQuit ?? false
     @State private var trusted = AXIsProcessTrusted()
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var error: String?
@@ -103,10 +103,8 @@ struct GeneralSettings: View {
     }
 
     private func savePreference(_ update: (inout Preferences) -> Void) -> Bool {
-        var preferences = Preferences.load()
-        update(&preferences)
         do {
-            try preferences.save()
+            try PreferencesStore.shared.update(update)
             error = nil
             return true
         } catch {

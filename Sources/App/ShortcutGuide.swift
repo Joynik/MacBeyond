@@ -169,7 +169,7 @@ final class ShortcutGuide {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
-        let preferences = Preferences.load()
+        let preferences = PreferencesStore.shared.current
         switch preferences.theme {
         case .light: panel.appearance = NSAppearance(named: .aqua)
         case .dark: panel.appearance = NSAppearance(named: .darkAqua)

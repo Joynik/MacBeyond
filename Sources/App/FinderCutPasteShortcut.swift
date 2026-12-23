@@ -12,6 +12,8 @@ final class FinderCutPasteShortcut {
     private let greenButton = GreenButton()
     private var consumeRelease = false
     private var quit = QuitProtection()
+    private var cutEnabled = false
+    private var pasteAsFile = false
     private var maximize = false
     private var protect = false
 
@@ -25,6 +27,8 @@ final class FinderCutPasteShortcut {
     }
 
     private func configure(_ preferences: Preferences) {
+        cutEnabled = preferences.shows(.cut)
+        pasteAsFile = preferences.pasteAsFile == true
         typing.configure(preferences)
         maximize = preferences.maximizeGreenButton == true
         protect = preferences.protectQuit == true
@@ -32,7 +36,7 @@ final class FinderCutPasteShortcut {
     }
 
     func start() {
-        configure(Preferences.load())
+        configure(PreferencesStore.shared.current)
         guard tap == nil, AXIsProcessTrusted() else { return }
         let mask: CGEventMask =
             (1 << CGEventType.keyDown.rawValue)
@@ -58,7 +62,7 @@ final class FinderCutPasteShortcut {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
-    private func handle(_ type: CGEventType, event: CGEvent) -> Bool {
+    func handle(_ type: CGEventType, event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return false
@@ -75,6 +79,10 @@ final class FinderCutPasteShortcut {
             return consumeRelease
         }
         guard type == .keyDown else { return false }
+        if ShortcutRecorder.isRecording {
+            quit = QuitProtection()
+            return false
+        }
         let code = event.getIntegerValueField(.keyboardEventKeycode)
         if protect, modifiers == .maskCommand, code == kVK_ANSI_Q {
             guard let app = NSWorkspace.shared.frontmostApplication else { return false }
@@ -90,7 +98,6 @@ final class FinderCutPasteShortcut {
         if event.getIntegerValueField(.eventSourceUserData) == TypingActions.renameMarker {
             return false
         }
-        if KeyField.isRecording { return false }
         if commandHandler?(event) == true { return true }
         if typing.handle(event, inFileView: finderFileViewIsFocused) { return true }
         if modifiers == [.maskCommand, .maskShift] {
@@ -114,21 +121,24 @@ final class FinderCutPasteShortcut {
     }
 
     private func handlePaste(_ event: CGEvent) -> Bool {
-        let items = FinderClipboardItem.readAll()
+        guard cutEnabled || pasteAsFile else { return false }
+        let board = NSPasteboard.general
+        let revision = board.changeCount
+        let items = FinderClipboardItem.readAll(from: board, ifUnchanged: revision)
         if items.first?.kind == .cut {
-            guard Preferences.load().shows(.cut), items.allSatisfy(\.sourceMatches) else {
+            guard cutEnabled, items.allSatisfy(\.sourceMatches), board.changeCount == revision
+            else {
                 return false
             }
             // Finder handles native collisions and cross-volume moves.
             event.flags.insert(.maskAlternate)
             return false
         }
-        let board = NSPasteboard.general
-        guard Preferences.load().pasteAsFile == true, FinderPaste.accepts(board),
+        guard pasteAsFile, FinderPaste.accepts(board), board.changeCount == revision,
             let pasteHandler
         else { return false }
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-            pasteHandler(board.changeCount)
+            pasteHandler(revision)
         }
         return true
     }

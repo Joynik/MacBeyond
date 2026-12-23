@@ -1,11 +1,10 @@
 import SwiftUI
 
 struct KeyField: View {
-    static var isRecording = false
     let shortcut: CommandHotkey?
     var allowSingle = false
     let change: (CommandHotkey?) -> Void
-    @State private var monitor: Any?
+    @State private var monitor: AnyObject?
 
     var body: some View {
         HStack {
@@ -14,7 +13,7 @@ struct KeyField: View {
                 Text("Press a Key").foregroundStyle(.secondary)
             } else {
                 if let shortcut {
-                    Text(name(shortcut)).monospaced()
+                    Text(shortcut.displayName).monospaced()
                     Button("Remove Shortcut", systemImage: "xmark.circle") { change(nil) }
                         .labelStyle(.iconOnly)
                 }
@@ -26,25 +25,14 @@ struct KeyField: View {
             ) { _ in stop() }
     }
 
-    private func name(_ key: CommandHotkey) -> String {
-        let flags = NSEvent.ModifierFlags(rawValue: UInt(clamping: key.modifiers))
-        return GuideModifier.allCases.filter { flags.contains($0.flag) }.map(\.symbol).joined()
-            + key.label
-    }
-
     private func stop() {
-        if let monitor {
-            NSEvent.removeMonitor(monitor)
-            Self.isRecording = false
-        }
+        ShortcutRecorder.stop(monitor)
         monitor = nil
     }
 
     private func record() {
         stop()
-        guard !Self.isRecording else { return }
-        Self.isRecording = true
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        monitor = ShortcutRecorder.start { event in
             let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
             if event.keyCode == 53 && flags.isEmpty {
                 stop()
@@ -72,7 +60,7 @@ struct KeyField: View {
 struct TypingSettings: View {
     let switcher: KeyboardSwitcher
     let language: AppLanguage
-    @State private var options = Preferences.load().typingOptions
+    @State private var options = PreferencesStore.shared.current.typingOptions
     @State private var error: String?
 
     var body: some View {
@@ -153,16 +141,14 @@ struct TypingSettings: View {
     }
 
     private func save(_ update: (inout TypingOptions) -> Void) {
-        var preferences = Preferences.load()
-        update(&preferences.typingOptions)
-        guard !preferences.hasShortcutConflict() else {
-            error = language.text("Shortcut Already in Use")
-            return
-        }
         do {
-            try preferences.save()
-            options = preferences.typingOptions
+            let next = try PreferencesStore.shared.update(checkShortcuts: true) {
+                update(&$0.typingOptions)
+            }
+            options = next.typingOptions
             error = nil
+        } catch is HotkeyError {
+            error = language.text("Shortcut Already in Use")
         } catch { self.error = error.localizedDescription }
     }
 }

@@ -61,6 +61,8 @@ targets:
     sources:
       - Tests
       - Sources/App/TypingActions.swift
+      - Sources/App/ShortcutRecorder.swift
+      - Sources/App/PreferencesStore.swift
       - Sources/App/KeyboardSource.swift
       - Sources/App/FileDigests.swift
       - Sources/Shared/FinderOptions.swift

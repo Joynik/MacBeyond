@@ -19,7 +19,6 @@ final class KeyboardSwitcher {
     private(set) var guideHasAccessibility = false
     let extraLayouts = ExtraLayouts()
     private let guide = ShortcutGuide()
-    var isRecordingShortcut = false
     private(set) var sources: [KeyboardSource] = []
     private(set) var listening = false
     private(set) var canListen = false
@@ -139,14 +138,15 @@ final class KeyboardSwitcher {
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             return
         }
-        guard !isRecordingShortcut else {
+        guard !ShortcutRecorder.isRecording else {
+            guide.cancel()
             press.cancel()
             return
         }
         if guidePreferences.enabled && guideHasAccessibility {
             guide.handle(type, event: event, settings: guidePreferences)
         }
-        if shouldListen && !KeyField.isRecording { handleLayoutSwitch(type, event: event) }
+        if shouldListen { handleLayoutSwitch(type, event: event) }
     }
 
     private func handleLayoutSwitch(_ type: CGEventType, event: CGEvent) {

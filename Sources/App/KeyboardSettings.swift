@@ -4,7 +4,7 @@ import SwiftUI
 struct KeyboardSettings: View {
     let switcher: KeyboardSwitcher
     let language: AppLanguage
-    @State private var monitor: Any?
+    @State private var monitor: AnyObject?
     @State private var recordingGuide = false
     @State private var saveError: String?
 
@@ -181,9 +181,9 @@ struct KeyboardSettings: View {
     private func recordShortcut(forGuide: Bool) {
         stopRecording()
         recordingGuide = forGuide
-        switcher.isRecordingShortcut = true
+        guard !ShortcutRecorder.isRecording else { return }
         switcher.cancelGuide()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        monitor = ShortcutRecorder.start { event in
             let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
             if event.keyCode == 53 && flags.isEmpty {
                 stopRecording()
@@ -205,24 +205,30 @@ struct KeyboardSettings: View {
     }
 
     private func stopRecording() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
+        ShortcutRecorder.stop(monitor)
         monitor = nil
-        switcher.isRecordingShortcut = false
     }
 
     private func save(_ update: (inout KeyboardPreferences) -> Void) {
-        var preferences = Preferences.load()
-        var keyboard = preferences.keyboard ?? KeyboardPreferences()
-        update(&keyboard)
-        preferences.keyboard = keyboard
-        guard !preferences.hasShortcutConflict() else {
-            saveError = language.text("Shortcut Already in Use")
-            return
-        }
+        saveSection(
+            \.keyboard, default: KeyboardPreferences(), update: update, apply: switcher.configure)
+    }
+
+    private func saveSection<Value>(
+        _ key: WritableKeyPath<Preferences, Value?>, default fallback: Value,
+        update: (inout Value) -> Void, apply: (Value) -> Void
+    ) {
         do {
-            try preferences.save()
-            switcher.configure(keyboard)
+            var value = fallback
+            try PreferencesStore.shared.update(checkShortcuts: true) { preferences in
+                value = preferences[keyPath: key] ?? fallback
+                update(&value)
+                preferences[keyPath: key] = value
+            }
+            apply(value)
             saveError = nil
+        } catch is HotkeyError {
+            saveError = language.text("Shortcut Already in Use")
         } catch {
             ErrorLog.record("Save KeyboardSettings settings", error)
             saveError = error.localizedDescription
@@ -318,22 +324,9 @@ extension KeyboardSettings {
     }
 
     private func saveGuide(_ update: (inout ShortcutGuidePreferences) -> Void) {
-        var preferences = Preferences.load()
-        var guide = preferences.shortcutGuide ?? ShortcutGuidePreferences()
-        update(&guide)
-        preferences.shortcutGuide = guide
-        guard !preferences.hasShortcutConflict() else {
-            saveError = language.text("Shortcut Already in Use")
-            return
-        }
-        do {
-            try preferences.save()
-            switcher.configureGuide(guide)
-            saveError = nil
-        } catch {
-            ErrorLog.record("Save KeyboardSettings settings", error)
-            saveError = error.localizedDescription
-        }
+        saveSection(
+            \.shortcutGuide, default: ShortcutGuidePreferences(), update: update,
+            apply: switcher.configureGuide)
     }
 
 }

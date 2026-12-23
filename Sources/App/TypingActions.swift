@@ -7,6 +7,7 @@ final class TypingActions {
     static let renameMarker: Int64 = 0x4D42_524E
     private var typing = TypingOptions()
     private var finder = FinderOptions()
+    private var favorites = [ShortcutKey: URL]()
     private var lastLayout: [String: String] = [:]
     private var currentApp: String?
     private var activation: Task<Void, Never>?
@@ -25,6 +26,12 @@ final class TypingActions {
     func configure(_ preferences: Preferences) {
         typing = preferences.typingOptions
         finder = preferences.finderOptions
+        favorites.removeAll(keepingCapacity: true)
+        for folder in finder.activeFavorites {
+            guard let shortcut = folder.shortcut else { continue }
+            let key = ShortcutKey(shortcut)
+            if favorites[key] == nil { favorites[key] = folder.url }
+        }
         activation?.cancel()
     }
 
@@ -67,11 +74,9 @@ final class TypingActions {
         let key = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let mask: CGEventFlags = [.maskShift, .maskControl, .maskAlternate, .maskCommand]
         let flags = Int(event.flags.intersection(mask).rawValue)
-        if let folder = finder.activeFavorites.first(where: {
-            $0.shortcut?.matches(keyCode: key, modifiers: flags) == true
-        }) {
+        if let folder = favorites[ShortcutKey(code: key, flags: flags)] {
             if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-                Task { NSWorkspace.shared.open(folder.url) }
+                Task { NSWorkspace.shared.open(folder) }
             }
             return true
         }

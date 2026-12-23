@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct MacBeyondApp: App {
     @NSApplicationDelegateAdaptor(FinderActions.self) private var finderActions
-    @State private var language = Preferences.load().language ?? .system
+    @State private var language = PreferencesStore.shared.current.language ?? .system
     @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
@@ -144,8 +144,8 @@ private struct SettingsView: View {
     let keyboard: KeyboardSwitcher
     let quickActions: QuickActions
     let hotkeys: CommandHotkeys
-    @State private var theme = Preferences.load().theme ?? .system
-    @State private var liquidGlass = Preferences.load().liquidGlass ?? true
+    @State private var theme = PreferencesStore.shared.current.theme ?? .system
+    @State private var liquidGlass = PreferencesStore.shared.current.liquidGlass ?? true
     @State private var section = SettingsSection.general
     @State private var search = ""
     @State private var sidebarVisible = true

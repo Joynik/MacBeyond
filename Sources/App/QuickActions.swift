@@ -137,7 +137,7 @@ final class QuickActions {
     private var observer: NSObjectProtocol?
 
     init() {
-        let preferences = Preferences.load()
+        let preferences = PreferencesStore.shared.current
         hidden = Set(preferences.hiddenQuickActions ?? [])
         order = (preferences.quickActionOrder ?? QuickActionOrder()).withSeparateWindowGroups()
         previousApp = NSWorkspace.shared.frontmostApplication
@@ -163,9 +163,7 @@ final class QuickActions {
     func show(_ action: QuickAction, enabled: Bool) throws {
         var updated = hidden
         if enabled { updated.remove(action.id) } else { updated.insert(action.id) }
-        var preferences = Preferences.load()
-        preferences.hiddenQuickActions = updated.sorted()
-        try preferences.save()
+        try PreferencesStore.shared.update { $0.hiddenQuickActions = updated.sorted() }
         hidden = updated
         refreshSystemStates()
     }
@@ -184,13 +182,13 @@ final class QuickActions {
     }
 
     private func saveOrder(_ update: (inout QuickActionOrder) -> Void) throws {
-        var preferences = Preferences.load()
-        var updated = (preferences.quickActionOrder ?? QuickActionOrder())
-            .withSeparateWindowGroups()
-        update(&updated)
-        preferences.quickActionOrder = updated
-        try preferences.save()
-        order = updated
+        let next = try PreferencesStore.shared.update { preferences in
+            var updated = (preferences.quickActionOrder ?? QuickActionOrder())
+                .withSeparateWindowGroups()
+            update(&updated)
+            preferences.quickActionOrder = updated
+        }
+        order = next.quickActionOrder ?? QuickActionOrder()
     }
 
     func state(_ action: QuickAction) -> Bool? {

@@ -27,11 +27,11 @@ struct HotkeyCommand: Identifiable {
 final class CommandHotkeys {
     private(set) var assignments: [String: CommandHotkey] = [:]
     private(set) var favorites: [FavoriteFolder] = []
-    private var visible = Set<FinderMenuAction>()
+    private var index = [ShortcutKey: HotkeyCommand]()
     private var observer: NSObjectProtocol?
 
     init() {
-        refresh(Preferences.load())
+        refresh(PreferencesStore.shared.current)
         observer = NotificationCenter.default.addObserver(
             forName: Preferences.didSave, object: nil, queue: .main
         ) { [weak self] note in
@@ -40,34 +40,38 @@ final class CommandHotkeys {
         }
     }
 
-    private func refresh(_ preferences: Preferences) {
+    func refresh(_ preferences: Preferences) {
         favorites = preferences.finderOptions.activeFavorites
         assignments = preferences.commandHotkeys ?? [:]
-        visible = Set(FinderMenuAction.allCases.filter { preferences.shows($0) })
+        index.removeAll(keepingCapacity: true)
+        for command in HotkeyCommand.all {
+            if let action = command.finderAction, !preferences.shows(action) { continue }
+            guard let shortcut = assignments[command.id] else { continue }
+            let key = ShortcutKey(shortcut)
+            if index[key] == nil { index[key] = command }
+        }
     }
 
     func command(for event: CGEvent, keyboard: KeyboardSwitcher) -> HotkeyCommand? {
         let mask = KeyboardSwitcher.shortcutModifiers.rawValue
         let flags = Int(event.flags.rawValue & UInt64(mask))
         let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
-        return HotkeyCommand.all.first { command in
-            if let action = command.finderAction, !visible.contains(action) { return false }
-            guard let shortcut = assignments[command.id],
-                shortcut.matches(keyCode: code, modifiers: flags)
-            else { return false }
-            return !shortcut.conflicts(with: keyboard.preferences, guide: keyboard.guidePreferences)
-        }
+        guard let command = index[ShortcutKey(code: code, flags: flags)],
+            let shortcut = assignments[command.id],
+            !shortcut.conflicts(with: keyboard.preferences, guide: keyboard.guidePreferences)
+        else { return nil }
+        return command
     }
 
     func set(_ shortcut: CommandHotkey?, for command: HotkeyCommand) throws {
-        var preferences = Preferences.load()
-        var updated = preferences.commandHotkeys ?? [:]
-        if let shortcut, conflicts(shortcut, with: command, preferences: preferences) {
-            throw HotkeyError.conflict
+        try PreferencesStore.shared.update { preferences in
+            var updated = preferences.commandHotkeys ?? [:]
+            if let shortcut, conflicts(shortcut, with: command, preferences: preferences) {
+                throw HotkeyError.conflict
+            }
+            updated[command.id] = shortcut
+            preferences.commandHotkeys = updated
         }
-        updated[command.id] = shortcut
-        preferences.commandHotkeys = updated
-        try preferences.save()
     }
 
     private func conflicts(
@@ -89,16 +93,12 @@ final class CommandHotkeys {
     }
 }
 
-enum HotkeyError: Error {
-    case conflict
-}
-
 struct CommandHotkeySettings: View {
     let hotkeys: CommandHotkeys
     let keyboard: KeyboardSwitcher
     let language: AppLanguage
     @State private var recording: String?
-    @State private var monitor: Any?
+    @State private var monitor: AnyObject?
     @State private var error: String?
 
     var body: some View {
@@ -124,6 +124,11 @@ struct CommandHotkeySettings: View {
         }
         .formStyle(.grouped)
         .onDisappear { stopRecording() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
+        ) { _ in
+            stopRecording()
+        }
     }
 
     private func row(_ command: HotkeyCommand) -> some View {
@@ -131,7 +136,7 @@ struct CommandHotkeySettings: View {
             Label(LocalizedStringKey(command.title), systemImage: command.icon)
             Spacer()
             if let shortcut = hotkeys.assignments[command.id], recording != command.id {
-                Text(verbatim: shortcutText(shortcut)).monospaced()
+                Text(verbatim: shortcut.displayName).monospaced()
             }
             if recording == command.id {
                 Button("Cancel") { stopRecording() }
@@ -155,10 +160,9 @@ struct CommandHotkeySettings: View {
     private func record(_ command: HotkeyCommand) {
         stopRecording()
         error = nil
-        recording = command.id
-        keyboard.isRecordingShortcut = true
+        guard !ShortcutRecorder.isRecording else { return }
         keyboard.cancelGuide()
-        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+        monitor = ShortcutRecorder.start { event in
             let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
             if event.keyCode == 53 && flags.isEmpty {
                 stopRecording()
@@ -172,13 +176,13 @@ struct CommandHotkeySettings: View {
             }
             return nil
         }
+        if monitor != nil { recording = command.id }
     }
 
     private func stopRecording() {
-        if let monitor { NSEvent.removeMonitor(monitor) }
+        ShortcutRecorder.stop(monitor)
         monitor = nil
         recording = nil
-        keyboard.isRecordingShortcut = false
     }
 
     private func save(_ shortcut: CommandHotkey?, for command: HotkeyCommand) {
@@ -192,10 +196,12 @@ struct CommandHotkeySettings: View {
             self.error = error.localizedDescription
         }
     }
+}
 
-    private func shortcutText(_ shortcut: CommandHotkey) -> String {
-        let flags = NSEvent.ModifierFlags(rawValue: UInt(clamping: shortcut.modifiers))
+extension CommandHotkey {
+    var displayName: String {
+        let flags = NSEvent.ModifierFlags(rawValue: UInt(clamping: modifiers))
         return GuideModifier.allCases.filter { flags.contains($0.flag) }.map(\.symbol).joined()
-            + shortcut.label
+            + label
     }
 }

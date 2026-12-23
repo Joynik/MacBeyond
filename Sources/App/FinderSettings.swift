@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FinderSettings: View {
     let language: AppLanguage
-    @State private var preferences = Preferences.load()
+    @State private var preferences = PreferencesStore.shared.current
     @State private var editing: Preset?
     @State private var error: String?
     @State private var extensionEnabled = FIFinderSyncController.isExtensionEnabled
@@ -180,17 +180,13 @@ struct FinderSettings: View {
 
     @discardableResult
     private func change(_ update: (inout Preferences) -> Void) -> Bool {
-        var updated = Preferences.load()
-        update(&updated)
-        guard !updated.hasShortcutConflict() else {
-            error = language.text("Shortcut Already in Use")
-            return false
-        }
         do {
-            try updated.save()
-            preferences = updated
+            preferences = try PreferencesStore.shared.update(checkShortcuts: true, update)
             error = nil
             return true
+        } catch is HotkeyError {
+            error = language.text("Shortcut Already in Use")
+            return false
         } catch {
             ErrorLog.record("Save FinderSettings settings", error)
             self.error = error.localizedDescription

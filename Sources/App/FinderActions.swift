@@ -95,8 +95,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
     }
 
     private func handleHotkey(_ event: CGEvent) -> Bool {
-        guard !keyboard.isRecordingShortcut,
-            let target = hotkeys.command(for: event, keyboard: keyboard)
+        guard let target = hotkeys.command(for: event, keyboard: keyboard)
         else {
             return false
         }
