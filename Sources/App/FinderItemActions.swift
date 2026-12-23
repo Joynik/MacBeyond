@@ -2,44 +2,48 @@ import AppKit
 
 @MainActor
 final class FinderItemActions {
+    let board: NSPasteboard
+
+    init(board: NSPasteboard = .general) { self.board = board }
+
     private weak var destinationPanel: NSOpenPanel?
     let cutShortcut = FinderCutPasteShortcut()
 
     func refreshShortcut() { cutShortcut.start() }
 
-    func perform(_ command: FinderItemCommand, urls: [URL]) async throws {
+    func perform(_ command: FinderItemCommand, urls: [URL], revision: Int? = nil) async throws {
         guard let url = urls.first else { return }
         switch command {
         case .invertSelection:
             try FinderHotkeySelection.invert(in: url)
         case .copyName, .copyFullName:
-            try FinderClipboardItem.copyText(
-                FinderFileTransfer.names(urls, full: command == .copyFullName))
+            let initial = revision ?? board.changeCount
+            let names = try await Task.detached(priority: .userInitiated) {
+                try FinderFileTransfer.names(urls, full: command == .copyFullName)
+            }.value
+            try FinderClipboardItem.copyText(names, ifUnchanged: initial, to: board)
         case .cut, .copySymbolicLink:
             let kind: FinderClipboardKind = command == .cut ? .cut : .symbolicLink
             let sources = try urls.map { source in
                 _ = try FinderFileTransfer.localDirectory(source.deletingLastPathComponent())
                 return try FinderClipboardItem(kind, source: source)
             }
-            try FinderClipboardItem.write(sources)
+            try FinderClipboardItem.write(sources, to: board)
             refreshShortcut()
         case .moveTo, .copyTo:
             try await transfer(urls, move: command == .moveTo)
         case .copySHA256:
-            guard urls.count == 1 else { throw CocoaError(.fileReadUnsupportedScheme) }
-            let revision = NSPasteboard.general.changeCount
-            let result = try await Task.detached(priority: .userInitiated) {
-                try FinderFileTransfer.sha256(url)
-            }.value
-            try FinderClipboardItem.copyText(result, ifUnchanged: revision)
+            try await copy(.sha256, urls: urls, revision: revision ?? board.changeCount)
         case .paste, .pasteSymbolicLink:
-            try await paste(command == .paste ? .cut : .symbolicLink, in: url)
+            guard let revision else { throw CocoaError(.fileReadUnknown) }
+            try await paste(command == .paste ? .cut : .symbolicLink, in: url, revision: revision)
         }
     }
 
     private func transfer(_ sources: [URL], move: Bool) async throws {
         let name = move ? "Move to…" : "Copy to…"
-        let language = Preferences.load().language ?? .system
+        let preferences = PreferencesStore.shared.current
+        let language = preferences.language ?? .system
         let picker = NSOpenPanel()
         destinationPanel = picker
         picker.title = language.text(name)
@@ -48,7 +52,7 @@ final class FinderItemActions {
         picker.canChooseFiles = false
         picker.canChooseDirectories = true
         picker.canCreateDirectories = true
-        let favorites = Preferences.load().finderOptions.activeFavorites
+        let favorites = preferences.finderOptions.activeFavorites
         if !favorites.isEmpty {
             let button = NSPopUpButton(
                 frame: NSRect(x: 0, y: 0, width: 300, height: 28), pullsDown: true)
@@ -75,22 +79,18 @@ final class FinderItemActions {
         }
     }
 
-    private func paste(_ kind: FinderClipboardKind, in folder: URL) async throws {
-        let board = NSPasteboard.general
-        let changeCount = board.changeCount
-        let items = FinderClipboardItem.readAll()
-        guard items.first?.kind == kind, items.allSatisfy(\.sourceMatches) else {
+    private func paste(_ kind: FinderClipboardKind, in folder: URL, revision: Int) async throws {
+        let items = FinderClipboardItem.readAll(from: board, ifUnchanged: revision)
+        guard items.first?.kind == kind else {
             throw CocoaError(.fileReadNoSuchFile)
         }
         if kind == .cut {
             try await Task.detached(priority: .userInitiated) {
-                guard items.allSatisfy(\.sourceMatches) else {
-                    throw CocoaError(.fileReadNoSuchFile)
-                }
-                try FinderFileTransfer.transfer(items.map(\.source), to: folder, move: true)
+                try FinderFileTransfer.transfer(items, to: folder, move: true)
             }.value
-            if board.changeCount == changeCount { board.clearContents() }
+            if board.changeCount == revision { board.clearContents() }
         } else {
+            guard items.allSatisfy(\.sourceMatches) else { throw CocoaError(.fileReadNoSuchFile) }
             for item in items { try pasteLink(item.source, in: folder) }
         }
     }
@@ -109,7 +109,7 @@ final class FinderItemActions {
     }
 
     private func replacementName(for name: String) -> String? {
-        let language = Preferences.load().language ?? .system
+        let language = PreferencesStore.shared.current.language ?? .system
         let alert = NSAlert()
         alert.messageText = language.text("Choose a Name for the Symbolic Link")
         alert.informativeText = language.text("An item with that name already exists.")

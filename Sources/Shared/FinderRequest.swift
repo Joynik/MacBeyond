@@ -9,6 +9,7 @@ struct FinderRequest: Codable {
     var toggleHidden: Bool?
     var itemCommand: FinderItemCommand?
     var additionalItems: [URL]?
+    var clipboardRevision: Int?
     let folder: URL
 
     var targets: [URL] { [folder] + (additionalItems ?? []) }

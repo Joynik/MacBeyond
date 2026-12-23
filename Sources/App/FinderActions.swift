@@ -42,9 +42,10 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             try Preferences.migrate(
                 theme: theme, liquidGlass: defaults.object(forKey: "settingsLiquidGlass") as? Bool)
         } catch {
-            presentError(error, title: "Could Not Load Settings")
+            ErrorPresenter.show(error, title: "Could Not Load Settings")
         }
-        let preferences = Preferences.load()
+        PreferencesStore.shared.reload()
+        let preferences = PreferencesStore.shared.current
         keyboard.configure(preferences.keyboard ?? KeyboardPreferences())
         keyboard.configureGuide(preferences.shortcutGuide ?? ShortcutGuidePreferences())
         keyboard.trackActiveApps()
@@ -70,11 +71,13 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             source.resume()
             handleRequests()
         } catch {
-            presentError(error)
+            ErrorPresenter.show(error)
         }
     }
 
     func applicationDidBecomeActive(_ notification: Notification) {
+        PreferencesStore.shared.reload()
+        hotkeys.refresh(PreferencesStore.shared.current)
         keyboard.refresh()
         itemActions.refreshShortcut()
     }
@@ -87,10 +90,10 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             let board = NSPasteboard.general
             guard revision == board.changeCount else { return }
             let item = try FinderPaste.save(
-                board, in: folder, language: Preferences.load().language ?? .system)
+                board, in: folder, language: PreferencesStore.shared.current.language ?? .system)
             selectForRename(item, in: folder)
         } catch {
-            presentError(error, title: "Could Not Perform Finder Action")
+            ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
         }
     }
 
@@ -103,7 +106,8 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
                 Task {
                     await quickActions.run(
-                        action, keyboard: keyboard, language: Preferences.load().language ?? .system
+                        action, keyboard: keyboard,
+                        language: PreferencesStore.shared.current.language ?? .system
                     )
                 }
             }
@@ -122,7 +126,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
     }
 
     private func performFinderHotkey(_ action: FinderMenuAction) {
-        let preferences = Preferences.load()
+        let preferences = PreferencesStore.shared.current
         guard preferences.shows(action) else { return }
         do {
             let allowsFolder = action == .copyPath || action == .terminal
@@ -140,15 +144,11 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                 guard targets.count == 1 else { return }
                 handle(FinderRequest(terminal: preferences.terminal ?? .warp, folder: url))
             default:
-                guard
-                    let command = FinderItemCommand.allCases.first(where: {
-                        $0.menuAction == action
-                    })
-                else { return }
+                guard let command = FinderItemCommand.forSelection(action) else { return }
                 handleItem(command, urls: targets, preferences: preferences)
             }
         } catch {
-            presentError(error, title: "Could Not Perform Finder Action")
+            ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
         }
     }
 
@@ -169,31 +169,34 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                             handle(request)
                         }
                     } catch {
-                        presentError(error, title: "Could Not Perform Finder Action")
+                        ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
                     }
                 }
             }
         } catch {
-            presentError(error, title: "Could Not Perform Finder Action")
+            ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
         }
     }
 
     private func handleExtra(_ request: FinderRequest, preferences: Preferences) {
         Task {
             do { try await itemActions.performExtra(request, preferences: preferences) } catch {
-                presentError(error, title: "Could Not Perform Finder Action")
+                ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
             }
         }
     }
 
     private func handle(_ request: FinderRequest) {
+        // Finder Sync reads its own configuration. Recheck permissions at receipt.
         let preferences = Preferences.load()
         if request.format != nil || request.applicationID != nil || request.toggleHidden == true {
             handleExtra(request, preferences: preferences)
             return
         }
         if let command = request.itemCommand {
-            handleItem(command, urls: request.targets, preferences: preferences)
+            handleItem(
+                command, urls: request.targets, preferences: preferences,
+                revision: request.clipboardRevision)
             return
         }
         if request.copyPath == true {
@@ -204,7 +207,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                 try FinderClipboardItem.copyText(
                     request.targets.map(\.path).joined(separator: "\n"))
             } catch {
-                presentError(error, title: "Could Not Copy Path")
+                ErrorPresenter.show(error, title: "Could Not Copy Path")
             }
             return
         }
@@ -214,7 +217,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                 do {
                     try await TerminalLauncher.open(request.folder, in: terminal)
                 } catch {
-                    presentError(error, title: "Could Not Open Terminal")
+                    ErrorPresenter.show(error, title: "Could Not Open Terminal")
                 }
             }
             return
@@ -231,17 +234,19 @@ final class FinderActions: NSObject, NSApplicationDelegate {
                 preset, in: folder, language: preferences.language ?? .system)
             selectForRename(item, in: folder)
         } catch {
-            presentError(error)
+            ErrorPresenter.show(error)
         }
     }
 
-    private func handleItem(_ command: FinderItemCommand, urls: [URL], preferences: Preferences) {
+    private func handleItem(
+        _ command: FinderItemCommand, urls: [URL], preferences: Preferences, revision: Int? = nil
+    ) {
         guard preferences.shows(command.menuAction), urls.allSatisfy(\.isFileURL) else { return }
         Task {
             do {
-                try await itemActions.perform(command, urls: urls)
+                try await itemActions.perform(command, urls: urls, revision: revision)
             } catch {
-                presentError(error, title: "Could Not Perform Finder Action")
+                ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
             }
         }
     }
@@ -260,11 +265,21 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func presentError(_ error: Error, title: String = "Could not create the item") {
-        ErrorLog.record(title, error)
+}
+
+@MainActor
+enum ErrorPresenter {
+    static func show(
+        _ error: Error, title: String = "Could not create the item", context: String? = nil
+    ) {
+        ErrorLog.record(context ?? title, error)
         let alert = NSAlert(error: error)
-        alert.messageText = (Preferences.load().language ?? .system).text(
+        alert.messageText = (PreferencesStore.shared.current.language ?? .system).text(
             title)
+        if let partial = error as? FinderFileTransfer.PartialTransfer {
+            alert.informativeText = [partial.errorDescription, partial.recoverySuggestion]
+                .compactMap { $0 }.joined(separator: "\n")
+        }
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
     }

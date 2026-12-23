@@ -10,7 +10,7 @@ extension FinderItemActions {
                 preferences.shows(format.isPath ? .pathAs : .hashes)
             else { return }
             try await copy(
-                format, urls: request.targets, revision: NSPasteboard.general.changeCount)
+                format, urls: request.targets, revision: board.changeCount)
         } else if let id = request.applicationID {
             guard preferences.shows(.openWith),
                 options.applications.contains(where: { $0.id == id && $0.enabled }),
@@ -39,6 +39,6 @@ extension FinderItemActions {
         let result = try await Task.detached(priority: .userInitiated) {
             try FinderFileTransfer.output(format, urls: urls)
         }.value
-        try FinderClipboardItem.copyText(result, ifUnchanged: revision)
+        try FinderClipboardItem.copyText(result, ifUnchanged: revision, to: board)
     }
 }

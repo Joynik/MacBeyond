@@ -39,26 +39,36 @@ enum FinderHotkeySelection {
         guard try folder().standardizedFileURL.path == directory.standardizedFileURL.path else {
             throw CocoaError(.fileReadNoSuchFile)
         }
-        _ = try execute(
-            """
-            \(folderScript)
-            set oldNames to {}
-            repeat with oldItem in (get selection)
-                set end of oldNames to (get name of oldItem)
-            end repeat
-            set nextSelection to {}
-            repeat with candidate in (get items of currentFolder)
-                if (get name of candidate) is not in oldNames then
-                    set end of nextSelection to contents of candidate
-                end if
-            end repeat
-            set selection to nextSelection
-            """)
+        _ = try run(inversionScript)
     }
 
+    static let inversionScript = """
+        use framework "Foundation"
+        tell application id "com.apple.finder"
+        \(folderScript)
+        set oldNames to {}
+        repeat with oldItem in (get selection)
+            set end of oldNames to (get name of oldItem)
+        end repeat
+        set excluded to current application's NSSet's setWithArray:oldNames
+        set nextSelection to {}
+        set candidateNames to name of every item of currentFolder
+        repeat with candidateName in candidateNames
+            set entryName to contents of candidateName
+            if not (excluded's containsObject:entryName) then
+                set end of nextSelection to a reference to item entryName of currentFolder
+            end if
+        end repeat
+        set selection to nextSelection
+        end tell
+        """
+
     private static func execute(_ body: String) throws -> NSAppleEventDescriptor {
-        let script = NSAppleScript(
-            source: "tell application id \"com.apple.finder\"\n" + body + "\nend tell")
+        try run("tell application id \"com.apple.finder\"\n" + body + "\nend tell")
+    }
+
+    private static func run(_ source: String) throws -> NSAppleEventDescriptor {
+        let script = NSAppleScript(source: source)
         var error: NSDictionary?
         guard let result = script?.executeAndReturnError(&error), error == nil else {
             throw NSError(

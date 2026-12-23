@@ -48,7 +48,8 @@ final class FinderExtension: FIFinderSync {
         let preferences = Preferences.load()
         let language = preferences.language ?? .system
         let menu = NSMenu()
-        let clipboard = container ? FinderClipboardItem.read() : nil
+        let revision = NSPasteboard.general.changeCount
+        let clipboard = container ? FinderClipboardItem.readAll(ifUnchanged: revision).first : nil
         let multiple = item && (controller.selectedItemURLs()?.count ?? 0) > 1
         let values =
             item ? try? target.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey]) : nil
@@ -74,7 +75,9 @@ final class FinderExtension: FIFinderSync {
                 if multiple && action == .copySHA256 { continue }
                 let command = itemCommand(
                     for: action, item: item, values: values, clipboard: clipboard)
-                if let command { addItemCommand(command, to: menu, language: language) }
+                if let command {
+                    addItemCommand(command, to: menu, language: language, revision: revision)
+                }
             }
         }
         return formattedMenu(menu, toolbar: menuKind == .toolbarItemMenu)
@@ -109,11 +112,11 @@ final class FinderExtension: FIFinderSync {
             return clipboard.kind == .cut ? .paste : .pasteSymbolicLink
         }
         if action == .copySHA256 && values?.isRegularFile != true { return nil }
-        return FinderItemCommand.allCases.first { $0.menuAction == action }
+        return FinderItemCommand.forSelection(action)
     }
 
     private func addItemCommand(
-        _ command: FinderItemCommand, to menu: NSMenu, language: AppLanguage
+        _ command: FinderItemCommand, to menu: NSMenu, language: AppLanguage, revision: Int
     ) {
         let item = NSMenuItem(
             title: language.text(command.title), action: #selector(runItemCommand(_:)),
@@ -121,20 +124,36 @@ final class FinderExtension: FIFinderSync {
         item.tag = command.rawValue
         item.target = self
         let isPaste = command == .paste || command == .pasteSymbolicLink
+        if isPaste {
+            item.tag = revision
+            item.action = command == .paste ? #selector(pasteCut(_:)) : #selector(pasteLink(_:))
+        }
         let icon = isPaste ? "clipboard" : command.menuAction.icon
         item.image = NSImage(systemSymbolName: icon, accessibilityDescription: nil)
         menu.addItem(item)
     }
 
+    @objc private func pasteCut(_ sender: NSMenuItem) {
+        run(.paste, revision: sender.tag)
+    }
+
+    @objc private func pasteLink(_ sender: NSMenuItem) {
+        run(.pasteSymbolicLink, revision: sender.tag)
+    }
+
     @objc private func runItemCommand(_ sender: NSMenuItem) {
         guard let command = FinderItemCommand(rawValue: sender.tag) else { return }
-        let isItem =
-            command != .paste && command != .pasteSymbolicLink && command != .invertSelection
+        run(command, revision: nil)
+    }
+
+    private func run(_ command: FinderItemCommand, revision: Int?) {
+        let isItem = revision == nil && command != .invertSelection
         let targets = menuTargets(isItem: isItem)
         guard let target = targets.first else { return }
         submit(
             FinderRequest(
-                itemCommand: command, additionalItems: Array(targets.dropFirst()), folder: target),
+                itemCommand: command, additionalItems: Array(targets.dropFirst()),
+                clipboardRevision: revision, folder: target),
             errorTitle: "Could Not Perform Finder Action")
     }
 

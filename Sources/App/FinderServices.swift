@@ -13,13 +13,14 @@ final class FinderServices: NSObject {
         _ input: NSPasteboard, userData: String?,
         error message: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
-        guard let userData, Preferences.load().finderOptions.serviceEnabled(userData),
+        let preferences = Preferences.load()
+        guard let userData, preferences.finderOptions.serviceEnabled(userData),
             let urls = input.readObjects(
                 forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
             !urls.isEmpty
         else {
             message.pointee =
-                (Preferences.load().language ?? .system).text("Could Not Perform Finder Action")
+                (preferences.language ?? .system).text("Could Not Perform Finder Action")
                 as NSString
             return
         }
@@ -29,23 +30,21 @@ final class FinderServices: NSObject {
                 if let format = FileFormat(rawValue: userData) {
                     try await items.copy(format, urls: urls, revision: revision)
                 } else if let service = FinderService(rawValue: userData) {
-                    try await perform(service, urls: urls, revision: revision)
+                    try await perform(
+                        service, urls: urls, revision: revision, preferences: preferences)
                 } else {
                     throw CocoaError(.featureUnsupported)
                 }
             } catch {
-                ErrorLog.record(userData, error)
-                let alert = NSAlert(error: error)
-                alert.messageText = (Preferences.load().language ?? .system).text(
-                    "Could Not Perform Finder Action")
-                NSApp.activate()
-                alert.runModal()
+                ErrorPresenter.show(
+                    error, title: "Could Not Perform Finder Action", context: userData)
             }
         }
     }
 
-    private func perform(_ service: FinderService, urls: [URL], revision: Int) async throws {
-        let preferences = Preferences.load()
+    private func perform(
+        _ service: FinderService, urls: [URL], revision: Int, preferences: Preferences
+    ) async throws {
         switch service {
         case .terminal:
             guard urls.count == 1 else { throw CocoaError(.fileReadUnsupportedScheme) }
@@ -58,36 +57,13 @@ final class FinderServices: NSObject {
             }
             try await items.perform(
                 service == .paste ? .paste : .pasteSymbolicLink,
-                urls: [try service.destination(urls)])
-        default:
-            try await performOnItems(service, urls: urls, revision: revision)
-        }
-    }
-
-    private func performOnItems(_ service: FinderService, urls: [URL], revision: Int) async throws {
-        switch service {
-        case .cut: try await items.perform(.cut, urls: urls)
-        case .symbolicLink: try await items.perform(.copySymbolicLink, urls: urls)
-        case .moveTo: try await items.perform(.moveTo, urls: urls)
-        case .copyTo: try await items.perform(.copyTo, urls: urls)
-        default:
-            let result = try await Task.detached(priority: .userInitiated) {
-                try Self.output(service, urls: urls)
-            }.value
-            try FinderClipboardItem.copyText(result, ifUnchanged: revision)
-        }
-    }
-
-    nonisolated static func output(_ action: FinderService, urls: [URL]) throws -> String {
-        switch action {
-        case .copyPath:
-            return urls.map(\.path).joined(separator: "\n")
-        case .copyName, .copyFullName:
-            return try FinderFileTransfer.names(urls, full: action == .copyFullName)
-        case .copySHA256:
-            return try urls.map(FinderFileTransfer.sha256).joined(separator: "\n")
-        default:
-            throw CocoaError(.fileReadUnsupportedScheme)
+                urls: [try service.destination(urls)], revision: revision)
+        case .cut, .symbolicLink, .moveTo, .copyTo, .copyName, .copyFullName, .copySHA256:
+            guard let action = FinderMenuAction(rawValue: service.rawValue),
+                let command = FinderItemCommand.forSelection(action)
+            else { throw CocoaError(.featureUnsupported) }
+            try await items.perform(command, urls: urls, revision: revision)
+        case .copyPath: try await items.copy(.full, urls: urls, revision: revision)
         }
     }
 }
