@@ -144,3 +144,40 @@ final class WorkflowTests: XCTestCase {
         XCTAssertFalse(TypingActions.accepts(board))
     }
 }
+
+extension WorkflowTests {
+    @MainActor
+    func testPreferencesStorePreservesExternalChangesAndRejectsConflicts() throws {
+        let directory = try folder()
+        let store = PreferencesStore(directory: directory)
+        var external = Preferences()
+        external.language = .ukrainian
+        try external.save(to: directory)
+        try store.update { $0.protectQuit = true }
+        XCTAssertEqual(store.current.language, .ukrainian)
+        XCTAssertThrowsError(
+            try store.update(checkShortcuts: true) {
+                $0.protectQuit = false
+                $0.finderOptions.rename = CommandHotkey(keyCode: 9, modifiers: 1 << 20, label: "V")
+            })
+        XCTAssertEqual(store.current.protectQuit, true)
+        XCTAssertEqual(Preferences.load(from: directory).protectQuit, true)
+    }
+
+    @MainActor
+    func testInversionScriptCompilesWithoutChangingSelection() throws {
+        let script = try XCTUnwrap(NSAppleScript(source: FinderHotkeySelection.inversionScript))
+        var error: NSDictionary?
+        XCTAssertTrue(script.compileAndReturnError(&error), String(describing: error))
+    }
+
+    func testLauncherCapturesDiagnosticsOnFailure() async throws {
+        do {
+            try await SystemCommand.run(
+                "/bin/sh", ["-c", "echo failed >&2; exit 2"], diagnostics: true)
+            XCTFail("Expected a failed exit")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("failed"))
+        }
+    }
+}
