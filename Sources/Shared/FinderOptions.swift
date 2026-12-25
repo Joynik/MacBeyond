@@ -50,25 +50,41 @@ enum FileFormat: String, CaseIterable, Codable, Sendable {
             guard path == base || path.hasPrefix(base + "/") else { return nil }
             return "~" + path.dropFirst(base.count)
         case .git:
-            return gitPath(file)
+            var cache = GitPathCache()
+            return cache.path(file)
         default: return nil
         }
     }
-    private func gitPath(_ file: URL) -> String? {
-        let path = file.path
-        var base = file
+}
+
+struct GitPathCache {
+    private var roots: [String: String] = [:]
+    private var misses = Set<String>()
+
+    mutating func path(_ url: URL) -> String? {
+        let file = url.standardizedFileURL
+        var parent = file
         if (try? file.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) != true {
-            base.deleteLastPathComponent()
+            parent.deleteLastPathComponent()
         }
-        while !base.path.isEmpty {
-            let marker = base.appendingPathComponent(".git")
-            if FileManager.default.fileExists(atPath: marker.path) {
-                return path == base.path
-                    ? "." : String(path.dropFirst(base.path == "/" ? 1 : base.path.count + 1))
-            }
-            if base.path == "/" { break }
-            base.deleteLastPathComponent()
+        guard let root = root(of: parent) else { return nil }
+        return file.path == root
+            ? "." : String(file.path.dropFirst(root == "/" ? 1 : root.count + 1))
+    }
+
+    private mutating func root(of directory: URL) -> String? {
+        let path = directory.path
+        if let root = roots[path] { return root }
+        guard !path.isEmpty, !misses.contains(path) else { return nil }
+        if FileManager.default.fileExists(atPath: directory.appendingPathComponent(".git").path) {
+            roots[path] = path
+            return path
         }
+        if path != "/", let found = root(of: directory.deletingLastPathComponent()) {
+            roots[path] = found
+            return found
+        }
+        misses.insert(path)
         return nil
     }
 }

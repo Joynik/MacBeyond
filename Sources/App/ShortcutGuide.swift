@@ -10,27 +10,11 @@ final class ShortcutGuide {
     private var outsideClick: Any?
     private var localClick: Any?
     private var appActivation: NSObjectProtocol?
-    private var activationTracker: NSObjectProtocol?
-    private var mostRecentExternalApp: NSRunningApplication?
 
-    func trackActiveApps() {
-        guard activationTracker == nil else { return }
-        let workspace = NSWorkspace.shared
-        rememberExternalApp(workspace.frontmostApplication)
-        activationTracker = workspace.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] notification in
-            let app =
-                notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            MainActor.assumeIsolated { self?.rememberExternalApp(app) }
-        }
-    }
-
-    private func rememberExternalApp(_ app: NSRunningApplication?) {
-        if let app, app.processIdentifier != getpid() { mostRecentExternalApp = app }
-    }
+    private(set) var consumedLayoutGesture = false
 
     func handle(_ type: CGEventType, event: CGEvent, settings: ShortcutGuidePreferences) {
+        consumedLayoutGesture = hold.isShowing && !isPinned
         guard !isPinned else { return }
         let code = Int(event.getIntegerValueField(.keyboardEventKeycode))
         let flags = NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue))
@@ -78,9 +62,7 @@ final class ShortcutGuide {
             _ = AXIsProcessTrustedWithOptions([option: true] as CFDictionary)
             return
         }
-        let frontmost = NSWorkspace.shared.frontmostApplication
-        let target = frontmost?.processIdentifier == getpid() ? mostRecentExternalApp : frontmost
-        guard let app = target ?? frontmost, !app.isTerminated else { return }
+        guard let app = ExternalApplication.shared.current else { return }
         isPinned = true
         observeDismissal(targetPID: app.processIdentifier)
         displayTask = Task { [weak self] in

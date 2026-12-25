@@ -14,27 +14,36 @@ enum SystemCommand {
         let readOutput = capture || diagnostics
         process.standardOutput = readOutput ? output : FileHandle.nullDevice
         process.standardError = diagnostics ? output : FileHandle.nullDevice
-        try process.run()
-        let timeout = Task {
-            try await Task.sleep(for: timeoutAfter)
-            if process.isRunning { process.terminate() }
-            try await Task.sleep(for: .seconds(2))
-            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+        // Register before launching so even a process that exits immediately signals completion.
+        let exit = DispatchGroup()
+        exit.enter()
+        process.terminationHandler = { _ in exit.leave() }
+        do { try process.run() } catch {
+            exit.leave()
+            throw error
         }
-        defer { timeout.cancel() }
+        let timeout = deadline(for: process, after: timeoutAfter)
         let data = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 DispatchQueue.global(qos: .userInitiated).async {
                     let result =
                         readOutput ? drain(output.fileHandleForReading, process: process) : Data()
-                    process.waitUntilExit()
-                    continuation.resume(returning: result)
+                    exit.notify(queue: .global(qos: .userInitiated)) {
+                        continuation.resume(returning: result)
+                    }
                 }
             }
         } onCancel: {
             if process.isRunning { process.terminate() }
         }
+        timeout.cancel()
+        let expired = await timeout.value
         try Task.checkCancellation()
+        if expired {
+            let message = String(localized: "Command timed out")
+            let info: [String: Any] = ["timedOut": true, NSLocalizedDescriptionKey: message]
+            throw CocoaError(.executableLoad, userInfo: info)
+        }
         guard data.count <= limit else { throw CocoaError(.fileReadTooLarge) }
         guard process.terminationReason == .exit, process.terminationStatus == 0 else {
             guard diagnostics, !data.isEmpty,
@@ -43,6 +52,19 @@ enum SystemCommand {
             throw CocoaError(.executableLoad, userInfo: [NSLocalizedDescriptionKey: message])
         }
         return data
+    }
+
+    private static func deadline(for process: Process, after duration: Duration) -> Task<
+        Bool, Never
+    > {
+        Task {
+            do { try await Task.sleep(for: duration) } catch { return false }
+            guard process.isRunning else { return false }
+            process.terminate()
+            try? await Task.sleep(for: .seconds(2))
+            if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+            return true
+        }
     }
 
     private static let limit = 1_048_576

@@ -82,7 +82,7 @@ struct FinderVisibility: View {
                         get: { options.serviceEnabled(service) },
                         set: { value in
                             if change({ $0.finderOptions.serviceVisibility[service] = value }) {
-                                failed = !ServiceVisibility.apply(Preferences.load().finderOptions)
+                                failed = !ServiceVisibility.lastUpdateSucceeded
                             }
                         })
                 ).labelsHidden().frame(width: 78)
@@ -94,13 +94,17 @@ struct FinderVisibility: View {
 }
 
 enum ServiceVisibility {
-    static func start() {
-        if !apply(Preferences.load().finderOptions) {
+    @MainActor private(set) static var lastUpdateSucceeded = true
+
+    @MainActor static func start(_ options: FinderOptions) -> Bool {
+        lastUpdateSucceeded = apply(options)
+        if !lastUpdateSucceeded {
             ErrorLog.record("Update Finder Services", CocoaError(.fileWriteUnknown))
         }
+        return lastUpdateSucceeded
     }
 
-    static func apply(_ options: FinderOptions) -> Bool {
+    private static func apply(_ options: FinderOptions) -> Bool {
         guard let entries = Bundle.main.infoDictionary?["NSServices"] as? [[String: Any]],
             let bundle = Bundle.main.bundleIdentifier
         else { return false }

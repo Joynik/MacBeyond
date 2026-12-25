@@ -32,27 +32,9 @@ struct KeyField: View {
 
     private func record() {
         stop()
-        monitor = ShortcutRecorder.start { event in
-            let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
-            if event.keyCode == 53 && flags.isEmpty {
-                stop()
-                return nil
-            }
-            guard allowSingle || !flags.isDisjoint(with: [.control, .option, .command]) else {
-                NSSound.beep()
-                return nil
-            }
-            let value = event.charactersIgnoringModifiers?.uppercased() ?? ""
-            let label =
-                event.specialKey.map { key in
-                    let number = Int(key.rawValue) - Int(NSEvent.SpecialKey.f1.rawValue) + 1
-                    return (1...35).contains(number) ? "F\(number)" : "#\(event.keyCode)"
-                } ?? value
-            change(
-                CommandHotkey(
-                    keyCode: Int(event.keyCode), modifiers: Int(flags.rawValue), label: label))
+        monitor = ShortcutRecorder.capture(allowSingle ? .single : .command) { shortcut in
             stop()
-            return nil
+            if let shortcut { change(shortcut) }
         }
     }
 }
@@ -60,7 +42,7 @@ struct KeyField: View {
 struct TypingSettings: View {
     let switcher: KeyboardSwitcher
     let language: AppLanguage
-    @State private var options = PreferencesStore.shared.current.typingOptions
+    private var options: TypingOptions { PreferencesStore.shared.current.typingOptions }
     @State private var error: String?
 
     var body: some View {
@@ -97,9 +79,11 @@ struct TypingSettings: View {
                 }
             }
             Button("Add Application…", systemImage: "plus") {
-                guard let id = ChoicePanel.pick(), !options.rules.contains(where: { $0.id == id })
-                else { return }
-                save { $0.rules.append(LayoutRule(id: id, layout: "")) }
+                guard let id = ChoicePanel.pick() else { return }
+                save { settings in
+                    guard !settings.rules.contains(where: { $0.id == id }) else { return }
+                    settings.rules.append(LayoutRule(id: id, layout: ""))
+                }
             }
             Text("Works in both layout modes. Unavailable layouts are skipped.").font(.caption)
                 .foregroundStyle(.secondary)
@@ -125,10 +109,10 @@ struct TypingSettings: View {
                     }
                 }
                 Button("Add Exception…", systemImage: "plus") {
-                    guard let id = ChoicePanel.pick(), !options.excluded.contains(id) else {
-                        return
+                    guard let id = ChoicePanel.pick() else { return }
+                    save {
+                        if !$0.excluded.contains(id) { $0.excluded.append(id) }
                     }
-                    save { $0.excluded.append(id) }
                 }
                 Text("Hotkeys Require Accessibility").font(.caption).foregroundStyle(.secondary)
             }
@@ -142,10 +126,9 @@ struct TypingSettings: View {
 
     private func save(_ update: (inout TypingOptions) -> Void) {
         do {
-            let next = try PreferencesStore.shared.update(checkShortcuts: true) {
+            try PreferencesStore.shared.update(checkShortcuts: true) {
                 update(&$0.typingOptions)
             }
-            options = next.typingOptions
             error = nil
         } catch is HotkeyError {
             error = language.text("Shortcut Already in Use")

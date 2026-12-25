@@ -3,13 +3,23 @@ import AppKit
 @MainActor
 final class FinderItemActions {
     let board: NSPasteboard
+    let operations = FileOperations()
 
-    init(board: NSPasteboard = .general) { self.board = board }
+    private let chooseDestination: (([URL], Bool) async throws -> URL?)?
+    private let renameLink: ((String) -> String?)?
+
+    init(
+        board: NSPasteboard = .general,
+        chooseDestination: (([URL], Bool) async throws -> URL?)? = nil,
+        renameLink: ((String) -> String?)? = nil
+    ) {
+        self.board = board
+        self.chooseDestination = chooseDestination
+        self.renameLink = renameLink
+    }
 
     private weak var destinationPanel: NSOpenPanel?
     let cutShortcut = FinderCutPasteShortcut()
-
-    func refreshShortcut() { cutShortcut.start() }
 
     func perform(_ command: FinderItemCommand, urls: [URL], revision: Int? = nil) async throws {
         guard let url = urls.first else { return }
@@ -24,12 +34,15 @@ final class FinderItemActions {
             try FinderClipboardItem.copyText(names, ifUnchanged: initial, to: board)
         case .cut, .copySymbolicLink:
             let kind: FinderClipboardKind = command == .cut ? .cut : .symbolicLink
-            let sources = try urls.map { source in
-                _ = try FinderFileTransfer.localDirectory(source.deletingLastPathComponent())
-                return try FinderClipboardItem(kind, source: source)
-            }
-            try FinderClipboardItem.write(sources, to: board)
-            refreshShortcut()
+            let initial = revision ?? board.changeCount
+            guard initial == board.changeCount else { return }
+            let sources = try await Task.detached(priority: .userInitiated) {
+                try urls.map { source in
+                    _ = try FinderFileTransfer.localDirectory(source.deletingLastPathComponent())
+                    return try FinderClipboardItem(kind, source: source)
+                }
+            }.value
+            try FinderClipboardItem.write(sources, ifUnchanged: initial, to: board)
         case .moveTo, .copyTo:
             try await transfer(urls, move: command == .moveTo)
         case .copySHA256:
@@ -41,6 +54,24 @@ final class FinderItemActions {
     }
 
     private func transfer(_ sources: [URL], move: Bool) async throws {
+        let items = try await Task.detached(priority: .userInitiated) {
+            try sources.map { try FinderClipboardItem(.cut, source: $0) }
+        }.value
+        let destination = try await (chooseDestination ?? pickDestination)(sources, move)
+        guard let destination else { return }
+        _ = try await transfer(items, to: destination, move: move)
+    }
+
+    private func transfer(
+        _ items: [FinderClipboardItem], to destination: URL, move: Bool
+    ) async throws -> Int {
+        try await operations.run(move ? "Move Item" : "Copy Item", total: items.count) { counter in
+            try FinderFileTransfer.transfer(items, to: destination, move: move, counter: &counter)
+            return counter.completed
+        }
+    }
+
+    private func pickDestination(_ sources: [URL], _ move: Bool) async throws -> URL? {
         let name = move ? "Move to…" : "Copy to…"
         let preferences = PreferencesStore.shared.current
         let language = preferences.language ?? .system
@@ -67,10 +98,7 @@ final class FinderItemActions {
             picker.accessoryView = button
         }
         NSApp.activate()
-        guard await picker.begin() == .OK, let destination = picker.url else { return }
-        try await Task.detached(priority: .userInitiated) {
-            try FinderFileTransfer.transfer(sources, to: destination, move: move)
-        }.value
+        return await picker.begin() == .OK ? picker.url : nil
     }
 
     @objc private func selectFavorite(_ item: NSMenuItem) {
@@ -85,24 +113,30 @@ final class FinderItemActions {
             throw CocoaError(.fileReadNoSuchFile)
         }
         if kind == .cut {
-            try await Task.detached(priority: .userInitiated) {
-                try FinderFileTransfer.transfer(items, to: folder, move: true)
-            }.value
-            if board.changeCount == revision { board.clearContents() }
+            let moved = try await transfer(items, to: folder, move: true)
+            guard moved > 0, board.changeCount == revision else { return }
+            if moved == items.count {
+                board.clearContents()
+            } else {
+                try FinderClipboardItem.write(
+                    Array(items.dropFirst(moved)), ifUnchanged: revision, to: board)
+            }
         } else {
             guard items.allSatisfy(\.sourceMatches) else { throw CocoaError(.fileReadNoSuchFile) }
-            for item in items { try pasteLink(item.source, in: folder) }
+            for item in items { guard try pasteLink(item, in: folder) else { break } }
         }
     }
 
-    private func pasteLink(_ source: URL, in folder: URL) throws {
+    private func pasteLink(_ item: FinderClipboardItem, in folder: URL) throws -> Bool {
+        let source = item.source
         var name = source.lastPathComponent
         while true {
             do {
+                guard item.sourceMatches else { throw CocoaError(.fileReadNoSuchFile) }
                 try FinderFileTransfer.createLink(to: source, in: folder, name: name)
-                return
+                return true
             } catch let error as CocoaError where error.code == .fileWriteFileExists {
-                guard let replacement = replacementName(for: name) else { return }
+                guard let replacement = (renameLink ?? replacementName)(name) else { return false }
                 name = replacement
             }
         }
@@ -121,5 +155,28 @@ final class FinderItemActions {
         alert.window.initialFirstResponder = field
         NSApp.activate()
         return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+    }
+}
+
+extension FinderItemActions {
+    // Native Paste and Move preserves Finder's collision and cross-volume dialogs.
+    func pasteInFinder(revision: Int) async throws {
+        let items = FinderClipboardItem.readAll(from: board, ifUnchanged: revision)
+        guard items.first?.kind == .cut else { return }
+        let valid = await Task.detached(priority: .userInitiated) {
+            items.allSatisfy(\.sourceMatches)
+        }.value
+        guard board.changeCount == revision,
+            let app = NSWorkspace.shared.frontmostApplication,
+            app.bundleIdentifier == "com.apple.finder",
+            cutShortcut.finderFileViewIsFocused(pid: app.processIdentifier)
+        else { return }
+        guard valid else { throw CocoaError(.fileReadNoSuchFile) }
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 9, keyDown: down)
+            event?.flags = [.maskCommand, .maskAlternate]
+            event?.setIntegerValueField(.eventSourceUserData, value: TypingActions.renameMarker)
+            event?.postToPid(app.processIdentifier)
+        }
     }
 }

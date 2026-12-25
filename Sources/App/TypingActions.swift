@@ -96,11 +96,31 @@ final class TypingActions {
             return false
         }
         guard let plain = typing.plainPaste(key: key, flags: flags, app: id) else { return false }
+        return pasteText(event, plain: plain, pid: app.processIdentifier)
+    }
+
+    private func pasteText(_ event: CGEvent, plain: Bool, pid: pid_t) -> Bool {
         let board = NSPasteboard.general
         guard Self.accepts(board) else { return false }
-        if plain {
-            guard prepare(board) else { return false }
-        } else {
+        if plain, board.pasteboardItems?.first?.types != [.string] {
+            // Materialize rich representations only after the event tap has returned.
+            let revision = board.changeCount
+            DispatchQueue.main.async { [weak self] in
+                guard let self, board.changeCount == revision,
+                    NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+                else { return }
+                guard self.prepare(board) else { return }
+                for down in [true, false] {
+                    let paste = CGEvent(
+                        keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: down)
+                    paste?.flags = .maskCommand
+                    paste?.setIntegerValueField(.eventSourceUserData, value: Self.renameMarker)
+                    paste?.postToPid(pid)
+                }
+            }
+            return true
+        }
+        if !plain {
             pendingRestore?()
             pendingRestore = nil
         }
@@ -122,11 +142,11 @@ final class TypingActions {
     }
 
     func prepare(_ board: NSPasteboard) -> Bool {
+        let revision = board.changeCount
         guard let item = board.pasteboardItems?.first, let text = item.string(forType: .string)
         else { return false }
         if item.types == [.string] { return true }
         let original = NSPasteboardItem()
-        let revision = board.changeCount
         for type in item.types {
             guard let data = item.data(forType: type), original.setData(data, forType: type) else {
                 return false

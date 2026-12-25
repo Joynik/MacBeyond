@@ -22,15 +22,21 @@ enum AudioQuickActions {
     }
 
     static func toggle(input: Bool) async throws {
-        guard let device = device(input: input), let muted = state(device: device, input: input)
-        else {
-            throw QuickActionError.unavailable
-        }
+        guard let device = device(input: input) else { throw QuickActionError.unavailable }
         let scope = input ? kAudioDevicePropertyScopeInput : kAudioDevicePropertyScopeOutput
         let mute = addresses(kAudioDevicePropertyMute, scope: scope, on: device)
         if !mute.isEmpty {
-            for address in mute { try write(device, address, value: UInt32(muted ? 0 : 1)) }
-            try await verify(device, input: input, muted: !muted)
+            func states() -> [UInt32] {
+                mute.compactMap { read(device, $0, initial: UInt32(0)) }
+            }
+            let original = states()
+            let value: UInt32 = original.allSatisfy { $0 != 0 } ? 0 : 1
+            let target = Array(repeating: value, count: mute.count)
+            try await AudioControls.apply(original: original, target: target) { index, value in
+                try write(device, mute[index], value: value)
+            } verify: { expected in
+                try await verify { states() == expected }
+            }
             return
         }
         let volumes = addresses(kAudioDevicePropertyVolumeScalar, scope: scope, on: device)
@@ -38,19 +44,15 @@ enum AudioQuickActions {
             throw QuickActionError.unavailable
         }
         let backup = VolumeBackup(uid: uid, input: input)
-        if muted {
-            guard let saved = backup.load(count: volumes.count) else {
-                throw QuickActionError.unavailable
-            }
-            for (address, value) in zip(volumes, saved) { try write(device, address, value: value) }
-            try await verify(device, input: input, muted: false)
-            backup.clear()
-        } else {
-            let saved = volumes.compactMap { read(device, $0, initial: Float32(0)) }
-            guard saved.count == volumes.count else { throw QuickActionError.failed }
-            backup.save(saved)
-            for address in volumes { try write(device, address, value: Float32(0)) }
-            try await verify(device, input: input, muted: true)
+        func levels() -> [Float32] {
+            volumes.compactMap { read(device, $0, initial: Float32(0)) }
+        }
+        let original = levels()
+        guard original.count == volumes.count else { throw QuickActionError.failed }
+        try await backup.toggle(levels: original) { index, value in
+            try write(device, volumes[index], value: value)
+        } verify: { target in
+            try await verify { VolumeBackup.matches(levels(), target: target) }
         }
     }
 
@@ -114,12 +116,12 @@ enum AudioQuickActions {
         return uid.takeRetainedValue() as String
     }
 
-    private static func verify(_ device: AudioDeviceID, input: Bool, muted: Bool) async throws {
+    private static func verify(_ matches: () -> Bool) async throws {
         for _ in 0..<10 {
-            if state(device: device, input: input) == muted { return }
+            if matches() { return }
             try await Task.sleep(for: .milliseconds(30))
         }
-        throw QuickActionError.failed
+        guard matches() else { throw QuickActionError.failed }
     }
 
     private static func read<T>(

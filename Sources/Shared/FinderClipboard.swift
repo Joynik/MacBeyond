@@ -25,6 +25,12 @@ struct FinderClipboardItem: Codable {
         inode = info.st_ino
     }
 
+    var byteCount: Int64 {
+        var info = stat()
+        guard lstat(source.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return 0 }
+        return info.st_size
+    }
+
     var sourceMatches: Bool { matchesSource(allowInaccessible: false) }
 
     // Finder Sync may lack access to the source directory. The host validates again on paste.
@@ -57,7 +63,9 @@ struct FinderClipboardItem: Codable {
         try Self.write([self], to: board)
     }
 
-    static func write(_ sources: [Self], to board: NSPasteboard = .general) throws {
+    static func write(
+        _ sources: [Self], ifUnchanged revision: Int? = nil, to board: NSPasteboard = .general
+    ) throws {
         let items = try sources.map { source in
             let item = NSPasteboardItem()
             let payload = try JSONEncoder().encode(source)
@@ -69,8 +77,14 @@ struct FinderClipboardItem: Codable {
             }
             return item
         }
+        if let revision, board.changeCount != revision { return }
         board.clearContents()
         guard board.writeObjects(items) else { throw CocoaError(.fileWriteUnknown) }
+    }
+
+    static func offersCut(_ board: NSPasteboard) -> Bool {
+        guard let types = board.types else { return false }
+        return types.contains(type) && types.contains(.fileURL)
     }
 
     static func read(from board: NSPasteboard = .general) -> Self? {

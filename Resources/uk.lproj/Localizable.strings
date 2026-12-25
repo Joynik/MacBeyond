@@ -277,3 +277,23 @@
 "Add Exception…" = "Додати виняток…";
 
 "Check these destinations:" = "Перевірте файли в папці призначення:";
+
+"Shortcut Diagnostics" = "Діагностика сполучень клавіш";
+"Check Shortcut…" = "Перевірити сполучення…";
+"Check one shortcut in MacBeyond. Nothing is saved or executed." = "Натисніть сполучення для перевірки в MacBeyond. Програма не зберігає натискань і не виконує команд.";
+"Clear" = "Очистити";
+"Not assigned in MacBeyond" = "У MacBeyond не призначено";
+"All Applications" = "Усі програми";
+"Command disabled" = "Команду вимкнено";
+"Text fields outside MacBeyond" = "Текстові поля в інших програмах";
+"Command-Q is already assigned. Remove the shortcut before enabling quit protection." = "Сполучення ⌘Q уже призначено. Видаліть призначення перед увімкненням захисту від виходу.";
+"Command timed out" = "Час виконання команди минув";
+"Stopping…" = "Зупинка…";
+"Stop After Current Item" = "Зупинити після поточного об’єкта";
+"Clipboard changed" = "Буфер обміну змінився";
+"Copy %@ Result" = "Скопіювати результат %@";
+"Discard Result" = "Видалити результат";
+"Action already in progress" = "Дія вже виконується";
+"Stop Keeping Awake" = "Дозволити перехід у режим сну";
+"Until Turned Off" = "До вимкнення";
+"%d min" = "%d хв";

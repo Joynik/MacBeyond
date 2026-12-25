@@ -3,18 +3,17 @@ import FinderSync
 
 extension FinderExtension {
     func addSubmenu(
-        _ action: FinderMenuAction, to menu: NSMenu, isItem: Bool, preferences: Preferences
+        _ action: FinderMenuAction, to menu: NSMenu, isItem: Bool, urls: [URL],
+        preferences: Preferences
     ) {
         let language = preferences.language ?? .system
         let options = preferences.finderOptions
-        let urls = menuTargets(isItem: isItem)
         let children = NSMenu()
         children.autoenablesItems = false
         func append(_ title: String, _ key: String, image: NSImage? = nil, enabled: Bool = true) {
             let entry = NSMenuItem(title: title, action: #selector(runExtra(_:)), keyEquivalent: "")
             let token = (isItem ? "i" : "c") + key
-            if !submenuTags.contains(token) { submenuTags.append(token) }
-            entry.tag = submenuTags.firstIndex(of: token) ?? -1
+            entry.tag = tags.add(token)
             entry.target = self
             entry.image = image
             entry.isEnabled = enabled
@@ -33,17 +32,14 @@ extension FinderExtension {
             let title = HiddenFilesState.showsHidden ? "Hide Hidden Files" : "Show Hidden Files"
             append(language.text(title), "hidden")
         case .hashes, .pathAs:
-            if action == .hashes {
-                guard isItem,
-                    urls.allSatisfy({
-                        (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
-                    })
-                else { return }
-            }
-            let formats = action == .hashes ? FileFormat.hashes : FileFormat.paths
-            for format in formats where preferences.includesFormat(format) {
-                let available = !format.isPath || urls.allSatisfy { format.path($0) != nil }
-                append(language.text(format.title), format.rawValue, enabled: available)
+            let formats = (action == .hashes ? FileFormat.hashes : FileFormat.paths).filter(
+                preferences.includesFormat)
+            guard !formats.isEmpty else { return }
+            guard action != .hashes || (isItem && regularFiles(urls)) else { return }
+            var git = GitPathCache()
+            for format in formats {
+                let enabled = available(format, urls: urls, git: &git)
+                append(language.text(format.title), format.rawValue, enabled: enabled)
             }
         default: return
         }
@@ -54,9 +50,22 @@ extension FinderExtension {
         menu.addItem(parent)
     }
 
+    private func available(_ format: FileFormat, urls: [URL], git: inout GitPathCache) -> Bool {
+        switch format {
+        case .git: urls.allSatisfy { git.path($0) != nil }
+        case .home: urls.allSatisfy { format.path($0) != nil }
+        default: true
+        }
+    }
+
+    private func regularFiles(_ urls: [URL]) -> Bool {
+        urls.allSatisfy {
+            (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
+        }
+    }
+
     @objc private func runExtra(_ sender: NSMenuItem) {
-        guard submenuTags.indices.contains(sender.tag) else { return }
-        let token = submenuTags[sender.tag]
+        guard let token = tags[sender.tag] else { return }
         let key = String(token.dropFirst())
         let urls = menuTargets(isItem: token.hasPrefix("i"))
         guard let first = urls.first else { return }
@@ -67,6 +76,7 @@ extension FinderExtension {
             request.applicationID = String(key.dropFirst(4))
         } else {
             request.format = FileFormat(rawValue: key)
+            request.clipboardRevision = NSPasteboard.general.changeCount
         }
         submit(request, errorTitle: "Could Not Perform Finder Action")
     }

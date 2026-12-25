@@ -277,3 +277,23 @@
 "Add Exception…" = "Добавить исключение…";
 
 "Check these destinations:" = "Проверьте файлы в папке назначения:";
+
+"Shortcut Diagnostics" = "Диагностика сочетаний клавиш";
+"Check Shortcut…" = "Проверить сочетание…";
+"Check one shortcut in MacBeyond. Nothing is saved or executed." = "Нажмите сочетание для проверки в MacBeyond. Приложение не сохраняет нажатия и не выполняет команды.";
+"Clear" = "Очистить";
+"Not assigned in MacBeyond" = "В MacBeyond не назначено";
+"All Applications" = "Все приложения";
+"Command disabled" = "Команда отключена";
+"Text fields outside MacBeyond" = "Текстовые поля в других приложениях";
+"Command-Q is already assigned. Remove the shortcut before enabling quit protection." = "Сочетание ⌘Q уже назначено. Удалите назначение перед включением защиты от выхода.";
+"Command timed out" = "Время выполнения команды истекло";
+"Stopping…" = "Остановка…";
+"Stop After Current Item" = "Остановить после текущего объекта";
+"Clipboard changed" = "Буфер обмена изменился";
+"Copy %@ Result" = "Скопировать результат %@";
+"Discard Result" = "Удалить результат";
+"Action already in progress" = "Действие уже выполняется";
+"Stop Keeping Awake" = "Разрешить переход в сон";
+"Until Turned Off" = "До отключения";
+"%d min" = "%d мин";

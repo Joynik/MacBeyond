@@ -3,7 +3,7 @@ import SwiftUI
 
 struct FinderSettings: View {
     let language: AppLanguage
-    @State private var preferences = PreferencesStore.shared.current
+    private var preferences: Preferences { PreferencesStore.shared.current }
     @State private var editing: Preset?
     @State private var error: String?
     @State private var extensionEnabled = FIFinderSyncController.isExtensionEnabled
@@ -66,9 +66,6 @@ struct FinderSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: refreshExtension)
-        .onReceive(NotificationCenter.default.publisher(for: Preferences.didSave)) { note in
-            if let saved = note.object as? Preferences { preferences = saved }
-        }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) { _ in
@@ -112,9 +109,11 @@ struct FinderSettings: View {
                 isOn: Binding(
                     get: { preset.enabled },
                     set: { enabled in
-                        var updated = preset
-                        updated.enabled = enabled
-                        _ = save(updated)
+                        change { state in
+                            if let index = state.presets.firstIndex(where: { $0.id == preset.id }) {
+                                state.presets[index].enabled = enabled
+                            }
+                        }
                     })
             ) {
                 presetLabel(preset)
@@ -181,7 +180,7 @@ struct FinderSettings: View {
     @discardableResult
     private func change(_ update: (inout Preferences) -> Void) -> Bool {
         do {
-            preferences = try PreferencesStore.shared.update(checkShortcuts: true, update)
+            try PreferencesStore.shared.update(checkShortcuts: true, update)
             error = nil
             return true
         } catch is HotkeyError {

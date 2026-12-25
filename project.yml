@@ -18,7 +18,7 @@ settings:
     SWIFT_INCLUDE_PATHS: "$(inherited) $(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)"
     CODE_SIGN_STYLE: Manual
     CURRENT_PROJECT_VERSION: 1
-    MARKETING_VERSION: 0.2.1
+    MARKETING_VERSION: 0.3.0
     ENABLE_HARDENED_RUNTIME: YES
 targets:
   MacBeyond:
@@ -69,6 +69,7 @@ targets:
       - Sources/App/PreferencesStore.swift
       - Sources/App/KeyboardSource.swift
       - Sources/App/FileDigests.swift
+      - Sources/App/FileOperations.swift
       - Sources/Shared/FinderOptions.swift
       - Sources/Shared/TypingOptions.swift
       - Sources/App/LanguageBadge.swift
@@ -77,6 +78,9 @@ targets:
       - Sources/App/FinderPaste.swift
       - Sources/App/FinderHotkeySelection.swift
       - Sources/App/AudioControls.swift
+      - Sources/App/KeepAwake.swift
+      - Sources/App/QuickAction.swift
+      - Sources/App/ShortcutDiagnostics.swift
       - Sources/App/SystemCommand.swift
       - Sources/App/CleaningExitGesture.swift
       - Sources/Shared/Presets.swift

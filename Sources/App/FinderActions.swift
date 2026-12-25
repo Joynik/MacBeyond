@@ -30,32 +30,48 @@ final class FinderActions: NSObject, NSApplicationDelegate {
     let folderAccess = FolderAccess()
     private lazy var services = FinderServices(items: itemActions)
     private let itemActions = FinderItemActions()
+    var operations: FileOperations { itemActions.operations }
     private var watcher: DispatchSourceFileSystemObject?
+
+    private var servicesApplied: [String: Bool]?
+
+    private func apply(_ preferences: Preferences) {
+        if servicesApplied != preferences.finderOptions.serviceVisibility {
+            if ServiceVisibility.start(preferences.finderOptions) {
+                servicesApplied = preferences.finderOptions.serviceVisibility
+            }
+        }
+        let layouts = preferences.keyboard ?? KeyboardPreferences()
+        if layouts != keyboard.preferences { keyboard.configure(layouts) }
+        let guide = preferences.shortcutGuide ?? ShortcutGuidePreferences()
+        if guide != keyboard.guidePreferences { keyboard.configureGuide(guide) }
+        quickActions.refresh(preferences)
+        hotkeys.refresh(preferences)
+        itemActions.cutShortcut.configure(preferences)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.servicesProvider = services
-        ServiceVisibility.start()
+        PreferencesStore.shared.didApply = { [weak self] preferences in self?.apply(preferences) }
         let defaults = UserDefaults.standard
         do {
             let theme = defaults.string(forKey: "settingsTheme").flatMap(
                 SettingsTheme.init(rawValue:))
             try Preferences.migrate(
                 theme: theme, liquidGlass: defaults.object(forKey: "settingsLiquidGlass") as? Bool)
+            guard PreferencesStore.shared.reload() else { throw CocoaError(.fileReadCorruptFile) }
         } catch {
             ErrorPresenter.show(error, title: "Could Not Load Settings")
         }
-        PreferencesStore.shared.reload()
-        let preferences = PreferencesStore.shared.current
-        keyboard.configure(preferences.keyboard ?? KeyboardPreferences())
-        keyboard.configureGuide(preferences.shortcutGuide ?? ShortcutGuidePreferences())
-        keyboard.trackActiveApps()
+        keyboard.refresh()
+        _ = ExternalApplication.shared
         itemActions.cutShortcut.pasteHandler = { [weak self] revision in
-            Task { self?.pasteFile(revision: revision) }
+            Task { await self?.pasteFile(revision: revision) }
         }
         itemActions.cutShortcut.commandHandler = { [weak self] event in
             self?.handleHotkey(event) ?? false
         }
-        itemActions.refreshShortcut()
+        itemActions.cutShortcut.start()
         folderAccess.checkAll()
         do {
             try FileManager.default.createDirectory(
@@ -77,20 +93,30 @@ final class FinderActions: NSObject, NSApplicationDelegate {
 
     func applicationDidBecomeActive(_ notification: Notification) {
         PreferencesStore.shared.reload()
-        hotkeys.refresh(PreferencesStore.shared.current)
         keyboard.refresh()
-        itemActions.refreshShortcut()
+        itemActions.cutShortcut.start()
     }
 
-    private func pasteFile(revision: Int) {
+    private func pasteFile(revision: Int) async {
         do {
             guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
             else { return }
-            let folder = try FinderHotkeySelection.folder()
             let board = NSPasteboard.general
             guard revision == board.changeCount else { return }
-            let item = try FinderPaste.save(
-                board, in: folder, language: PreferencesStore.shared.current.language ?? .system)
+            if FinderClipboardItem.offersCut(board) {
+                try await itemActions.pasteInFinder(revision: revision)
+                return
+            }
+            let folder = try FinderHotkeySelection.folder()
+            guard board.changeCount == revision else { return }
+            let payload = try FinderPaste.snapshot(board)
+            guard board.changeCount == revision else { return }
+            let language = PreferencesStore.shared.current.language ?? .system
+            let item = try await Task.detached(priority: .userInitiated) {
+                try payload.save(in: folder, language: language)
+            }.value
+            guard NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder"
+            else { return }
             selectForRename(item, in: folder)
         } catch {
             ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
@@ -120,12 +146,13 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             itemActions.cutShortcut.finderFileViewIsFocused(pid: app.processIdentifier)
         else { return false }
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
-            Task { performFinderHotkey(action) }
+            let revision = NSPasteboard.general.changeCount
+            Task { performFinderHotkey(action, revision: revision) }
         }
         return true
     }
 
-    private func performFinderHotkey(_ action: FinderMenuAction) {
+    private func performFinderHotkey(_ action: FinderMenuAction, revision: Int) {
         let preferences = PreferencesStore.shared.current
         guard preferences.shows(action) else { return }
         do {
@@ -139,13 +166,14 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             case .copyPath:
                 handle(
                     FinderRequest(
-                        copyPath: true, additionalItems: Array(targets.dropFirst()), folder: url))
+                        copyPath: true, additionalItems: Array(targets.dropFirst()),
+                        clipboardRevision: revision, folder: url))
             case .terminal:
                 guard targets.count == 1 else { return }
                 handle(FinderRequest(terminal: preferences.terminal ?? .warp, folder: url))
             default:
                 guard let command = FinderItemCommand.forSelection(action) else { return }
-                handleItem(command, urls: targets, preferences: preferences)
+                handleItem(command, urls: targets, preferences: preferences, revision: revision)
             }
         } catch {
             ErrorPresenter.show(error, title: "Could Not Perform Finder Action")
@@ -178,6 +206,9 @@ final class FinderActions: NSObject, NSApplicationDelegate {
         }
     }
 
+}
+
+extension FinderActions {
     private func handleExtra(_ request: FinderRequest, preferences: Preferences) {
         Task {
             do { try await itemActions.performExtra(request, preferences: preferences) } catch {
@@ -188,7 +219,7 @@ final class FinderActions: NSObject, NSApplicationDelegate {
 
     private func handle(_ request: FinderRequest) {
         // Finder Sync reads its own configuration. Recheck permissions at receipt.
-        let preferences = Preferences.load()
+        guard let preferences = try? Preferences.read() else { return }
         if request.format != nil || request.applicationID != nil || request.toggleHidden == true {
             handleExtra(request, preferences: preferences)
             return
@@ -205,7 +236,8 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             }
             do {
                 try FinderClipboardItem.copyText(
-                    request.targets.map(\.path).joined(separator: "\n"))
+                    request.targets.map(\.path).joined(separator: "\n"),
+                    ifUnchanged: request.clipboardRevision)
             } catch {
                 ErrorPresenter.show(error, title: "Could Not Copy Path")
             }
@@ -222,6 +254,10 @@ final class FinderActions: NSObject, NSApplicationDelegate {
             }
             return
         }
+        create(request, preferences: preferences)
+    }
+
+    private func create(_ request: FinderRequest, preferences: Preferences) {
         guard preferences.creationEnabled,
             let preset = preferences.presets.first(where: {
                 $0.id == request.presetID && $0.enabled
@@ -272,6 +308,7 @@ enum ErrorPresenter {
     static func show(
         _ error: Error, title: String = "Could not create the item", context: String? = nil
     ) {
+        guard !(error is CancellationError) else { return }
         ErrorLog.record(context ?? title, error)
         let alert = NSAlert(error: error)
         alert.messageText = (PreferencesStore.shared.current.language ?? .system).text(

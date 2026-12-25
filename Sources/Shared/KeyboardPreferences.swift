@@ -66,6 +66,7 @@ struct KeyboardPreferences: Codable, Equatable {
 }
 
 struct KeyboardPress {
+    static let holdMilliseconds = 450
     private var began: UInt64?
     private var previousTap: UInt64?
 
@@ -84,7 +85,7 @@ struct KeyboardPress {
             cancel()
             return false
         }
-        let held = time - began >= 450_000_000
+        let held = time - began >= UInt64(Self.holdMilliseconds) * 1_000_000
         switch gesture {
         case .tap: return !held
         case .hold: return held

@@ -39,7 +39,7 @@ enum ShortcutGuideDismissal: String, Codable {
     case keyRelease, focusLoss
 }
 
-struct ShortcutGuidePreferences: Codable {
+struct ShortcutGuidePreferences: Codable, Equatable {
     var enabled = false
     var modifier = GuideModifier.command
     var side = GuideSide.right

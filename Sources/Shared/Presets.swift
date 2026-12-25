@@ -136,6 +136,10 @@ enum FinderMenuAction: String, CaseIterable {
         }
     }
 
+    static let shortcutActions = allCases.filter {
+        ![.create, .tools, .openWith, .hashes, .pathAs].contains($0)
+    }
+
     var dragID: String { "menu:" + rawValue }
 }
 
@@ -169,13 +173,22 @@ struct QuickActionOrder: Codable {
     static func moving(
         _ source: String, relativeTo target: String, after: Bool, in order: [String]
     ) -> [String] {
-        guard source != target, let sourceIndex = order.firstIndex(of: source),
-            let targetIndex = order.firstIndex(of: target)
-        else { return order }
-        var updated = order
-        updated.remove(at: sourceIndex)
-        updated.insert(
-            source, at: targetIndex + (after ? 1 : 0) - (sourceIndex < targetIndex ? 1 : 0))
+        order.moving(source, relativeTo: target, after: after, id: \.self)
+    }
+}
+
+extension Array {
+    func moving<ID: Equatable>(
+        _ source: ID, relativeTo target: ID, after: Bool,
+        id: KeyPath<Element, ID>
+    ) -> Self {
+        guard source != target, let index = firstIndex(where: { $0[keyPath: id] == source })
+        else { return self }
+        var updated = self
+        let value = updated.remove(at: index)
+        guard let destination = updated.firstIndex(where: { $0[keyPath: id] == target })
+        else { return self }
+        updated.insert(value, at: destination + (after ? 1 : 0))
         return updated
     }
 }
@@ -222,22 +235,26 @@ struct Preferences: Codable {
     var keyboard: KeyboardPreferences?
     var shortcutGuide: ShortcutGuidePreferences?
 
-    static let didSave = Notification.Name("MacBeyondPreferencesSaved")
-
     func hasShortcutConflict() -> Bool {
         if extraConflict { return true }
+        if protectQuit == true && quitConflict { return true }
         if commandHotkeys?.values.contains(where: {
             $0.conflicts(with: keyboard, guide: shortcutGuide)
         }) == true {
             return true
         }
+        return layoutGuideConflict
+    }
+
+    var layoutGuideConflict: Bool {
         guard let keyboard, keyboard.enabled, let guide = shortcutGuide, guide.enabled else {
             return false
         }
         if let code = guide.keyCode {
             return keyboard.keyCode == code && keyboard.modifiers == (guide.modifiers ?? 0)
         }
-        return guide.accepts(keyboard.keyCode) && keyboard.gesture == .hold
+        return guide.accepts(keyboard.keyCode)
+            && (keyboard.gesture == .hold || guide.delay < KeyboardPress.holdMilliseconds)
     }
 
     var menuActions: [FinderMenuAction] {
@@ -263,6 +280,12 @@ struct Preferences: Codable {
         }
     }
 
+    mutating func setQuickAction(_ id: String, enabled: Bool) {
+        var values = Set(hiddenQuickActions ?? [])
+        if enabled { values.remove(id) } else { values.insert(id) }
+        hiddenQuickActions = values.sorted()
+    }
+
     mutating func setVisible(_ enabled: Bool, action: FinderMenuAction) {
         switch action {
         case .create: creationEnabled = enabled
@@ -279,12 +302,8 @@ struct Preferences: Codable {
     mutating func moveMenuAction(
         _ action: FinderMenuAction, relativeTo target: FinderMenuAction, after: Bool
     ) {
-        var actions = menuActions
-        guard action != target, let source = actions.firstIndex(of: action) else { return }
-        actions.remove(at: source)
-        guard let index = actions.firstIndex(of: target) else { return }
-        actions.insert(action, at: index + (after ? 1 : 0))
-        menuOrder = actions.map(\.rawValue)
+        menuOrder = menuActions.moving(action, relativeTo: target, after: after, id: \.self).map(
+            \.rawValue)
     }
 
     static let accountHome: URL = {
@@ -300,20 +319,20 @@ struct Preferences: Codable {
     static let directory = accountHome.appending(
         path: ".config/macbeyond", directoryHint: .isDirectory)
 
-    static func load(from directory: URL = Self.directory) -> Self {
+    static func read(from directory: URL = Self.directory) throws -> Self {
         let file = directory.appending(path: "config.toml")
-        if let data = try? Data(contentsOf: file) {
-            do {
-                return try TOMLDecoder().decode(Self.self, from: data)
-            } catch {
-                ErrorLog.record("Decode config.toml", error, directory: directory)
-                return Self()
-            }
+        do {
+            return try TOMLDecoder().decode(Self.self, from: Data(contentsOf: file))
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return directory == Self.directory ? try loadLegacy(from: supportDirectory) : Self()
         }
-        if directory == Self.directory {
-            return (try? loadLegacy(from: supportDirectory)) ?? Self()
+    }
+
+    static func load(from directory: URL = Self.directory) -> Self {
+        do { return try read(from: directory) } catch {
+            ErrorLog.record("Read config.toml", error, directory: directory)
+            return Self()
         }
-        return Self()
     }
 
     static func migrate(
@@ -344,13 +363,7 @@ struct Preferences: Codable {
     }
 
     mutating func movePreset(_ id: String, relativeTo targetID: String, after: Bool) {
-        guard id != targetID,
-            let source = presets.firstIndex(where: { $0.id == id }),
-            let target = presets.firstIndex(where: { $0.id == targetID })
-        else { return }
-        let insertion = target + (after ? 1 : 0)
-        let preset = presets.remove(at: source)
-        presets.insert(preset, at: insertion - (source < insertion ? 1 : 0))
+        presets = presets.moving(id, relativeTo: targetID, after: after, id: \.id)
     }
 
     func save(to directory: URL = Self.directory) throws {
@@ -362,8 +375,5 @@ struct Preferences: Codable {
             // A missing file can be created. Preserve existing files that cannot be decoded.
         }
         try TOMLEncoder().encode(self).write(to: file, options: .atomic)
-        if directory == Self.directory {
-            NotificationCenter.default.post(name: Self.didSave, object: self)
-        }
     }
 }

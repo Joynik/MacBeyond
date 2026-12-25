@@ -5,8 +5,7 @@ import OSLog
 final class FinderExtension: FIFinderSync {
     let controller = FIFinderSyncController.default()
     private let logger = Logger(subsystem: "local.macbeyond.app.finder", category: "Create")
-    var submenuTags: [String] = []
-    private var presetIDsByTag: [String] = []
+    var tags = FinderMenuTags()
 
     override init() {
         super.init()
@@ -44,20 +43,20 @@ final class FinderExtension: FIFinderSync {
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         let container = menuKind == .contextualMenuForContainer || menuKind == .toolbarItemMenu
         let item = menuKind == .contextualMenuForItems
-        guard container || item, let target = menuTargets(isItem: item).first else { return nil }
+        guard container || item else { return nil }
+        let targets = menuTargets(isItem: item)
+        guard !targets.isEmpty else { return nil }
+        tags.beginMenu()
         let preferences = Preferences.load()
         let language = preferences.language ?? .system
         let menu = NSMenu()
         let revision = NSPasteboard.general.changeCount
         let clipboard = container ? FinderClipboardItem.readAll(ifUnchanged: revision).first : nil
-        let multiple = item && (controller.selectedItemURLs()?.count ?? 0) > 1
-        let values =
-            item ? try? target.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey]) : nil
-
+        let multiple = targets.count > 1
         for action in preferences.menuActions where preferences.shows(action) {
             switch action {
             case .openWith, .hashes, .pathAs, .tools:
-                addSubmenu(action, to: menu, isItem: item, preferences: preferences)
+                addSubmenu(action, to: menu, isItem: item, urls: targets, preferences: preferences)
             case .create:
                 addCreation(
                     to: menu, preferences: preferences, language: language, container: container)
@@ -72,9 +71,8 @@ final class FinderExtension: FIFinderSync {
                 let selector = item ? #selector(copyItemPath(_:)) : #selector(copyContainerPath(_:))
                 add(action, selector: selector, to: menu, language: language)
             default:
-                if multiple && action == .copySHA256 { continue }
                 let command = itemCommand(
-                    for: action, item: item, values: values, clipboard: clipboard)
+                    for: action, item: item, clipboard: clipboard)
                 if let command {
                     addItemCommand(command, to: menu, language: language, revision: revision)
                 }
@@ -102,7 +100,7 @@ final class FinderExtension: FIFinderSync {
     }
 
     private func itemCommand(
-        for action: FinderMenuAction, item: Bool, values: URLResourceValues?,
+        for action: FinderMenuAction, item: Bool,
         clipboard: FinderClipboardItem?
     ) -> FinderItemCommand? {
         if action == .invertSelection { return .invertSelection }
@@ -111,7 +109,6 @@ final class FinderExtension: FIFinderSync {
             else { return nil }
             return clipboard.kind == .cut ? .paste : .pasteSymbolicLink
         }
-        if action == .copySHA256 && values?.isRegularFile != true { return nil }
         return FinderItemCommand.forSelection(action)
     }
 
@@ -153,7 +150,7 @@ final class FinderExtension: FIFinderSync {
         submit(
             FinderRequest(
                 itemCommand: command, additionalItems: Array(targets.dropFirst()),
-                clipboardRevision: revision, folder: target),
+                clipboardRevision: revision ?? NSPasteboard.general.changeCount, folder: target),
             errorTitle: "Could Not Perform Finder Action")
     }
 
@@ -176,7 +173,7 @@ final class FinderExtension: FIFinderSync {
             item.image = preset.icon.image
             item.target = self
             // Finder copies menu items across processes. The tag identifies the original preset.
-            item.tag = tag(for: preset.id)
+            item.tag = tags.add(preset.id)
             submenu.addItem(item)
         }
         guard !submenu.items.isEmpty else { return nil }
@@ -223,27 +220,20 @@ final class FinderExtension: FIFinderSync {
         guard let target = targets.first else { return }
         submit(
             FinderRequest(
-                copyPath: true, additionalItems: Array(targets.dropFirst()), folder: target),
+                copyPath: true, additionalItems: Array(targets.dropFirst()),
+                clipboardRevision: NSPasteboard.general.changeCount, folder: target),
             errorTitle: "Could Not Copy Path")
     }
 
-    private func tag(for presetID: String) -> Int {
-        if let index = presetIDsByTag.firstIndex(of: presetID) {
-            return index + 1
-        }
-        presetIDsByTag.append(presetID)
-        return presetIDsByTag.count
-    }
-
     @objc private func create(_ sender: NSMenuItem) {
-        guard sender.tag > 0, sender.tag <= presetIDsByTag.count,
+        guard let preset = tags[sender.tag],
             let folder = controller.targetedURL()?.standardizedFileURL, folder.isFileURL
         else {
             ErrorLog.record("Invalid preset or target", CocoaError(.fileWriteInvalidFileName))
             logger.error("Finder did not provide a valid preset tag and target folder")
             return
         }
-        let request = FinderRequest(presetID: presetIDsByTag[sender.tag - 1], folder: folder)
+        let request = FinderRequest(presetID: preset, folder: folder)
         submit(request, errorTitle: "Could not create the item")
     }
 

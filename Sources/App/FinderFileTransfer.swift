@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 enum FinderFileTransfer {
@@ -34,22 +33,37 @@ enum FinderFileTransfer {
         _ items: [FinderClipboardItem], to folder: URL, move: Bool,
         relocate: (URL, URL) throws -> Void = FileManager.default.moveItem(at:to:)
     ) throws {
+        var counter = FileCounter()
+        try transfer(items, to: folder, move: move, counter: &counter, relocate: relocate)
+    }
+
+    static func transfer(
+        _ items: [FinderClipboardItem], to folder: URL, move: Bool, counter: inout FileCounter,
+        relocate: (URL, URL) throws -> Void = FileManager.default.moveItem(at:to:)
+    ) throws {
         let directory = try localDirectory(folder)
         guard items.allSatisfy(\.sourceMatches) else { throw CocoaError(.fileReadNoSuchFile) }
-        let destinations = try items.map { try destination(for: $0.source, in: directory) }
+        let destinations = try items.map {
+            try Task.checkCancellation()
+            return try destination(for: $0.source, in: directory)
+        }
         guard Set(destinations).count == destinations.count else {
             throw CocoaError(.fileWriteFileExists)
         }
         var completed = [(FinderClipboardItem, URL)]()
         do {
             for (item, destination) in zip(items, destinations) {
+                // A requested stop keeps finished items. Only failures trigger rollback.
+                if Task.isCancelled { break }
                 guard item.sourceMatches else { throw CocoaError(.fileReadNoSuchFile) }
+                let size = item.byteCount
                 if move {
                     try relocate(item.source, destination)
                 } else {
                     try FileManager.default.copyItem(at: item.source, to: destination)
                 }
                 completed.append((item, destination))
+                counter.advance(bytes: size, file: true)
             }
         } catch {
             var remaining = [String]()
@@ -103,9 +117,7 @@ enum FinderFileTransfer {
     }
 
     static func sha256(_ source: URL) throws -> String {
-        let file = try regularFile(source)
-        defer { try? file.close() }
-        return try stream(file, SHA256())
+        try output(.sha256, urls: [source])
     }
 
     static func regularFile(_ source: URL) throws -> FileHandle {

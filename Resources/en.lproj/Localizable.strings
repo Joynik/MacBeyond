@@ -277,3 +277,23 @@
 "Add Exception…" = "Add Exception…";
 
 "Check these destinations:" = "Check these destinations:";
+
+"Shortcut Diagnostics" = "Shortcut Diagnostics";
+"Check Shortcut…" = "Check Shortcut…";
+"Check one shortcut in MacBeyond. Nothing is saved or executed." = "Check one shortcut in MacBeyond. Nothing is saved or executed.";
+"Clear" = "Clear";
+"Not assigned in MacBeyond" = "Not assigned in MacBeyond";
+"All Applications" = "All Applications";
+"Command disabled" = "Command disabled";
+"Text fields outside MacBeyond" = "Text fields outside MacBeyond";
+"Command-Q is already assigned. Remove the shortcut before enabling quit protection." = "Command-Q is already assigned. Remove the shortcut before enabling quit protection.";
+"Command timed out" = "Command timed out";
+"Stopping…" = "Stopping…";
+"Stop After Current Item" = "Stop After Current Item";
+"Clipboard changed" = "Clipboard changed";
+"Copy %@ Result" = "Copy %@ Result";
+"Discard Result" = "Discard Result";
+"Action already in progress" = "Action already in progress";
+"Stop Keeping Awake" = "Stop Keeping Awake";
+"Until Turned Off" = "Until Turned Off";
+"%d min" = "%d min";

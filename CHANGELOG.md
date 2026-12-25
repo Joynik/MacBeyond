@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+## 0.3.0 — 2026-12-25
+
+### Added
+
+- Track file operations in the menu bar. Cancel checksums or stop a transfer after the current item.
+  Copy a completed checksum manually if the clipboard has changed.
+- Check a shortcut in Hotkeys to see its commands, scope, conflicts, and missing permissions.
+- Keep the Mac awake for 15, 30, or 60 minutes. Check the remaining time or stop early.
+
+### Fixed
+
+- Preserve newer clipboard contents during delayed Finder commands. Reject files replaced while
+  choosing a destination. Stop creating symbolic links when you cancel a name prompt.
+- Detect conflicts with quit protection and overlapping gestures for layouts and the shortcut guide.
+- Keep the last valid settings when configuration loading fails. Apply external edits on activation
+  and preserve them when updating lists.
+- Restore audio channels after a partial failure. Allow independent quick actions to run together.
+- Report command timeouts even after a clean exit and avoid hanging on fast commands.
+
+### Changed
+
+- Reduce memory use for checksums and Finder menus. Reuse Git folder lookups within a selection.
+- Move image processing and file checks out of input handlers. Save the shortcut guide delay when
+  dragging ends.
+
 ## 0.2.1 — 2026-12-23
 
 ### Fixed

@@ -3,7 +3,7 @@ import SwiftUI
 @main
 struct MacBeyondApp: App {
     @NSApplicationDelegateAdaptor(FinderActions.self) private var finderActions
-    @State private var language = PreferencesStore.shared.current.language ?? .system
+    private var language: AppLanguage { PreferencesStore.shared.current.language ?? .system }
     @Environment(\.openSettings) private var openSettings
 
     var body: some Scene {
@@ -11,6 +11,7 @@ struct MacBeyondApp: App {
         MenuBarExtra(isInserted: $presence.inserted) {
             Group {
                 SettingsMenu()
+                FileOperationMenu(operations: finderActions.operations, language: language)
                 FavoriteMenu(favorites: finderActions.hotkeys.favorites)
                 ExtraLayoutMenu(switcher: finderActions.keyboard, language: language)
                 QuickActionsMenu(
@@ -19,7 +20,14 @@ struct MacBeyondApp: App {
             }
             .environment(\.locale, language.locale)
         } label: {
-            Image("MacBeyondGlyph").renderingMode(.template).accessibilityLabel("MacBeyond")
+            if let job = finderActions.operations.jobs.first {
+                Image(systemName: "arrow.triangle.2.circlepath")
+                Text(verbatim: "\(job.done)/\(job.total)")
+            } else if finderActions.operations.pending != nil {
+                Image(systemName: "doc.on.clipboard").accessibilityLabel("Clipboard changed")
+            } else {
+                Image("MacBeyondGlyph").renderingMode(.template).accessibilityLabel("MacBeyond")
+            }
         }
         .onChange(of: presence.reopenCount) {
             NSApp.setActivationPolicy(.regular)
@@ -29,7 +37,7 @@ struct MacBeyondApp: App {
         }
         Settings {
             SettingsView(
-                language: $language, folderAccess: finderActions.folderAccess,
+                language: language, folderAccess: finderActions.folderAccess,
                 keyboard: finderActions.keyboard, quickActions: finderActions.quickActions,
                 hotkeys: finderActions.hotkeys
             )
@@ -82,7 +90,7 @@ private enum SettingsSection: CaseIterable {
                 + ["Shortcut Guide", "Keyboard Shortcuts", "Activation Key"]
         case .quickActions:
             QuickAction.groups.flatMap { [$0.0] + $0.1.map(\.rawValue) }
-        case .hotkeys: HotkeyCommand.all.map(\.title)
+        case .hotkeys: ["Shortcut Diagnostics"] + HotkeyCommand.all.map(\.title)
         case .permissions:
             ["Finder Extension", "Accessibility", "Files and Folders", "finder.rename.help"]
                 + ["Cloud Folders", "iCloud Drive", "Google Drive", "Check Cloud Access"]
@@ -139,13 +147,13 @@ extension SettingsTheme {
 }
 
 private struct SettingsView: View {
-    @Binding var language: AppLanguage
+    let language: AppLanguage
     let folderAccess: FolderAccess
     let keyboard: KeyboardSwitcher
     let quickActions: QuickActions
     let hotkeys: CommandHotkeys
-    @State private var theme = PreferencesStore.shared.current.theme ?? .system
-    @State private var liquidGlass = PreferencesStore.shared.current.liquidGlass ?? true
+    private var theme: SettingsTheme { PreferencesStore.shared.current.theme ?? .system }
+    private var liquidGlass: Bool { PreferencesStore.shared.current.liquidGlass ?? true }
     @State private var section = SettingsSection.general
     @State private var search = ""
     @State private var sidebarVisible = true
@@ -306,7 +314,7 @@ private struct SettingsView: View {
     private func settings(for section: SettingsSection) -> some View {
         switch section {
         case .general:
-            GeneralSettings(language: $language, theme: $theme, liquidGlass: $liquidGlass)
+            GeneralSettings()
         case .finder: FinderSettings(language: language)
         case .keyboard: KeyboardSettings(switcher: keyboard, language: language)
         case .quickActions: QuickActionsSettings(actions: quickActions)

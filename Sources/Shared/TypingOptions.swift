@@ -42,6 +42,14 @@ extension Preferences {
         extraShortcuts.contains { shortcut.matches(keyCode: $0.keyCode, modifiers: $0.modifiers) }
     }
 
+    var quitConflict: Bool {
+        let quit = CommandHotkey(keyCode: 12, modifiers: 1 << 20, label: "Q")
+        return conflictsWithExtra(quit) || quit.conflicts(with: keyboard, guide: shortcutGuide)
+            || commandHotkeys?.values.contains {
+                $0.matches(keyCode: quit.keyCode, modifiers: quit.modifiers)
+            } == true
+    }
+
     var extraConflict: Bool {
         let keys = extraShortcuts
         for (index, key) in keys.enumerated() {

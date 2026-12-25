@@ -13,7 +13,10 @@ final class FinderServices: NSObject {
         _ input: NSPasteboard, userData: String?,
         error message: AutoreleasingUnsafeMutablePointer<NSString?>
     ) {
-        let preferences = Preferences.load()
+        guard let preferences = try? Preferences.read() else {
+            message.pointee = String(localized: "Could Not Load Settings") as NSString
+            return
+        }
         guard let userData, preferences.finderOptions.serviceEnabled(userData),
             let urls = input.readObjects(
                 forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],

@@ -7,7 +7,7 @@ import CoreGraphics
 @Observable
 final class KeyboardSwitcher {
     private static let optionKeys: Set<Int> = [58, 61]
-    static let shortcutModifiers: NSEvent.ModifierFlags = [.control, .option, .shift, .command]
+    static let shortcutModifiers = ShortcutRecorder.modifiers
     private static let eventMask: CGEventMask =
         (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
         | (1 << CGEventType.flagsChanged.rawValue)
@@ -67,8 +67,6 @@ final class KeyboardSwitcher {
     }
 
     func cancelGuide() { guide.cancel() }
-
-    func trackActiveApps() { guide.trackActiveApps() }
 
     func openShortcutGuide() { guide.openFromMenu() }
 
@@ -146,7 +144,13 @@ final class KeyboardSwitcher {
         if guidePreferences.enabled && guideHasAccessibility {
             guide.handle(type, event: event, settings: guidePreferences)
         }
-        if shouldListen { handleLayoutSwitch(type, event: event) }
+        if shouldListen {
+            if guidePreferences.enabled && guideHasAccessibility && guide.consumedLayoutGesture {
+                press.cancel()
+            } else {
+                handleLayoutSwitch(type, event: event)
+            }
+        }
     }
 
     private func handleLayoutSwitch(_ type: CGEventType, event: CGEvent) {

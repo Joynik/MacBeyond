@@ -2,42 +2,14 @@ import AppKit
 import ApplicationServices
 import SwiftUI
 
-struct HotkeyCommand: Identifiable {
-    var quickAction: QuickAction?
-    var finderAction: FinderMenuAction?
-
-    var id: String {
-        if let quickAction { return "quick." + quickAction.id }
-        return "finder." + (finderAction?.rawValue ?? "")
-    }
-
-    var title: String { quickAction?.rawValue ?? finderAction?.title ?? "" }
-    var icon: String { quickAction?.icon() ?? finderAction?.icon ?? "keyboard" }
-
-    static let quick = QuickAction.groups.flatMap { $0.1 }.map { Self(quickAction: $0) }
-    static let finder = FinderMenuAction.allCases.filter {
-        ![.create, .tools, .openWith, .hashes, .pathAs].contains($0)
-    }.map {
-        Self(finderAction: $0)
-    }
-    static let all = quick + finder
-}
-
 @MainActor @Observable
 final class CommandHotkeys {
     private(set) var assignments: [String: CommandHotkey] = [:]
     private(set) var favorites: [FavoriteFolder] = []
     private var index = [ShortcutKey: HotkeyCommand]()
-    private var observer: NSObjectProtocol?
 
     init() {
         refresh(PreferencesStore.shared.current)
-        observer = NotificationCenter.default.addObserver(
-            forName: Preferences.didSave, object: nil, queue: .main
-        ) { [weak self] note in
-            guard let preferences = note.object as? Preferences else { return }
-            MainActor.assumeIsolated { self?.refresh(preferences) }
-        }
     }
 
     func refresh(_ preferences: Preferences) {
@@ -64,7 +36,7 @@ final class CommandHotkeys {
     }
 
     func set(_ shortcut: CommandHotkey?, for command: HotkeyCommand) throws {
-        try PreferencesStore.shared.update { preferences in
+        try PreferencesStore.shared.update(checkShortcuts: shortcut != nil) { preferences in
             var updated = preferences.commandHotkeys ?? [:]
             if let shortcut, conflicts(shortcut, with: command, preferences: preferences) {
                 throw HotkeyError.conflict
@@ -79,10 +51,6 @@ final class CommandHotkeys {
     ) -> Bool {
         let key = shortcut.keyCode
         let flags = shortcut.modifiers
-        if preferences.conflictsWithExtra(shortcut) { return true }
-        if shortcut.conflicts(with: preferences.keyboard, guide: preferences.shortcutGuide) {
-            return true
-        }
         // Leave Finder’s native paste and MacBeyond’s cut-and-paste shortcut available.
         if key == 9, flags == Int(NSEvent.ModifierFlags.command.rawValue) { return true }
         return HotkeyCommand.all.contains {
@@ -113,6 +81,7 @@ struct CommandHotkeySettings: View {
                     }
                 }
             }
+            ShortcutDiagnosticsView(keyboard: keyboard, language: language)
             Section("Quick Actions") {
                 ForEach(HotkeyCommand.quick) { row($0) }
             }
@@ -162,19 +131,9 @@ struct CommandHotkeySettings: View {
         error = nil
         guard !ShortcutRecorder.isRecording else { return }
         keyboard.cancelGuide()
-        monitor = ShortcutRecorder.start { event in
-            let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
-            if event.keyCode == 53 && flags.isEmpty {
-                stopRecording()
-            } else if !flags.isDisjoint(with: [.control, .option, .command]) {
-                let key = Int(event.keyCode)
-                let shortcut = CommandHotkey(
-                    keyCode: key, modifiers: Int(flags.rawValue),
-                    label: event.charactersIgnoringModifiers?.uppercased() ?? "#\(key)")
-                save(shortcut, for: command)
-                stopRecording()
-            }
-            return nil
+        monitor = ShortcutRecorder.capture(.command) { shortcut in
+            stopRecording()
+            if let shortcut { save(shortcut, for: command) }
         }
         if monitor != nil { recording = command.id }
     }
@@ -190,7 +149,12 @@ struct CommandHotkeySettings: View {
             try hotkeys.set(shortcut, for: command)
             error = nil
         } catch is HotkeyError {
-            error = language.text("Shortcut Already in Use")
+            let labels =
+                shortcut.map {
+                    ShortcutDiagnostics.matches($0, in: PreferencesStore.shared.current)
+                        .map { language.text($0.title) }
+                } ?? []
+            error = ([language.text("Shortcut Already in Use")] + labels).joined(separator: " · ")
         } catch {
             ErrorLog.record("Save CommandHotkeys settings", error)
             self.error = error.localizedDescription

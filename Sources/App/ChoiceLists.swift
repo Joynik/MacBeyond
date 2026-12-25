@@ -56,26 +56,32 @@ struct FinderLists: View {
                         isOn: Binding(
                             get: { app.enabled },
                             set: { enabled in
-                                var apps = options.applications
-                                apps[index].enabled = enabled
-                                _ = change { $0.finderOptions.applications = apps }
+                                _ = change { prefs in
+                                    guard
+                                        let current = prefs.finderOptions.applications.firstIndex(
+                                            where: { $0.id == app.id })
+                                    else { return }
+                                    prefs.finderOptions.applications[current].enabled = enabled
+                                }
                             })
                     ).labelsHidden().toggleStyle(.checkbox)
                     AppTitle(id: app.id)
                     Spacer()
                     ListButtons(index: index, count: options.applications.count) { target in
-                        var apps = options.applications
-                        apps.remove(at: index)
-                        if let target { apps.insert(app, at: target) }
-                        _ = change { $0.finderOptions.applications = apps }
+                        _ = change { prefs in
+                            prefs.finderOptions.applications.moveOrRemove(
+                                app.id, delta: target.map { $0 - index })
+                        }
                     }
                 }
             }
             Button("Add Application…", systemImage: "plus") {
-                guard let id = ChoicePanel.pick(),
-                    !options.applications.contains(where: { $0.id == id })
-                else { return }
-                _ = change { $0.finderOptions.applications.append(AppChoice(id: id)) }
+                guard let id = ChoicePanel.pick() else { return }
+                _ = change { prefs in
+                    guard !prefs.finderOptions.applications.contains(where: { $0.id == id })
+                    else { return }
+                    prefs.finderOptions.applications.append(AppChoice(id: id))
+                }
             }
         }
         Section("Favorite Folders") {
@@ -91,23 +97,30 @@ struct FinderLists: View {
                     Text(folder.id).lineLimit(1).truncationMode(.middle).help(folder.id)
                     Spacer()
                     KeyField(shortcut: folder.shortcut) { key in
-                        var favorites = options.favorites
-                        favorites[index].shortcut = key
-                        _ = change { $0.finderOptions.favorites = favorites }
+                        _ = change { prefs in
+                            guard
+                                let current = prefs.finderOptions.favorites.firstIndex(where: {
+                                    $0.id == folder.id
+                                })
+                            else { return }
+                            prefs.finderOptions.favorites[current].shortcut = key
+                        }
                     }
                     ListButtons(index: index, count: options.favorites.count) { target in
-                        var favorites = options.favorites
-                        favorites.remove(at: index)
-                        if let target { favorites.insert(folder, at: target) }
-                        _ = change { $0.finderOptions.favorites = favorites }
+                        _ = change { prefs in
+                            prefs.finderOptions.favorites.moveOrRemove(
+                                folder.id, delta: target.map { $0 - index })
+                        }
                     }
                 }
             }
             Button("Add Folder…", systemImage: "plus") {
-                guard let path = ChoicePanel.pick(folder: true),
-                    !options.favorites.contains(where: { $0.id == path })
-                else { return }
-                _ = change { $0.finderOptions.favorites.append(FavoriteFolder(id: path)) }
+                guard let path = ChoicePanel.pick(folder: true) else { return }
+                _ = change { prefs in
+                    guard !prefs.finderOptions.favorites.contains(where: { $0.id == path })
+                    else { return }
+                    prefs.finderOptions.favorites.append(FavoriteFolder(id: path))
+                }
             }
         }
         Section("Finder Keyboard") {
@@ -140,6 +153,18 @@ struct FavoriteMenu: View {
                     }.help(folder.id)
                 }
             }
+        }
+    }
+}
+
+extension Array where Element: Identifiable {
+    fileprivate mutating func moveOrRemove(_ id: Element.ID, delta: Int?) {
+        guard let index = firstIndex(where: { $0.id == id }) else { return }
+        if let delta {
+            guard indices.contains(index + delta) else { return }
+            swapAt(index, index + delta)
+        } else {
+            remove(at: index)
         }
     }
 }

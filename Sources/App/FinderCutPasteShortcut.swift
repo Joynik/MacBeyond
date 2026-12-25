@@ -17,16 +17,7 @@ final class FinderCutPasteShortcut {
     private var maximize = false
     private var protect = false
 
-    init() {
-        NotificationCenter.default.addObserver(
-            self, selector: #selector(saved), name: Preferences.didSave, object: nil)
-    }
-
-    @objc private func saved(_ note: Notification) {
-        if let preferences = note.object as? Preferences { configure(preferences) }
-    }
-
-    private func configure(_ preferences: Preferences) {
+    func configure(_ preferences: Preferences) {
         cutEnabled = preferences.shows(.cut)
         pasteAsFile = preferences.pasteAsFile == true
         typing.configure(preferences)
@@ -36,7 +27,6 @@ final class FinderCutPasteShortcut {
     }
 
     func start() {
-        configure(PreferencesStore.shared.current)
         guard tap == nil, AXIsProcessTrusted() else { return }
         let mask: CGEventMask =
             (1 << CGEventType.keyDown.rawValue)
@@ -99,7 +89,15 @@ final class FinderCutPasteShortcut {
             return false
         }
         if commandHandler?(event) == true { return true }
-        if typing.handle(event, inFileView: finderFileViewIsFocused) { return true }
+        var focused: Bool?
+        let handled = typing.handle(
+            event,
+            inFileView: { pid in
+                let result = self.finderFileViewIsFocused(pid: pid)
+                focused = result
+                return result
+            })
+        if handled { return true }
         if modifiers == [.maskCommand, .maskShift] {
             guard
                 event.getIntegerValueField(.keyboardEventKeycode) == kVK_ANSI_Period,
@@ -110,31 +108,21 @@ final class FinderCutPasteShortcut {
             DispatchQueue.main.async { HiddenFilesState.willToggle(in: finder) }
             return false
         }
-        guard modifiers == .maskCommand,
+        guard cutEnabled || pasteAsFile, modifiers == .maskCommand,
             event.getIntegerValueField(.keyboardEventKeycode) == kVK_ANSI_V,
             let app = NSWorkspace.shared.frontmostApplication,
             app.bundleIdentifier == "com.apple.finder",
-            finderFileViewIsFocused(pid: app.processIdentifier)
+            focused ?? finderFileViewIsFocused(pid: app.processIdentifier)
         else { return false }
 
         return handlePaste(event)
     }
 
     private func handlePaste(_ event: CGEvent) -> Bool {
-        guard cutEnabled || pasteAsFile else { return false }
         let board = NSPasteboard.general
         let revision = board.changeCount
-        let items = FinderClipboardItem.readAll(from: board, ifUnchanged: revision)
-        if items.first?.kind == .cut {
-            guard cutEnabled, items.allSatisfy(\.sourceMatches), board.changeCount == revision
-            else {
-                return false
-            }
-            // Finder handles native collisions and cross-volume moves.
-            event.flags.insert(.maskAlternate)
-            return false
-        }
-        guard pasteAsFile, FinderPaste.accepts(board), board.changeCount == revision,
+        let cut = cutEnabled && FinderClipboardItem.offersCut(board)
+        guard cut || (pasteAsFile && FinderPaste.accepts(board)), board.changeCount == revision,
             let pasteHandler
         else { return false }
         if event.getIntegerValueField(.keyboardEventAutorepeat) == 0 {
@@ -153,6 +141,7 @@ final class FinderCutPasteShortcut {
         else { return false }
         let element = Unmanaged<AXUIElement>.fromOpaque(Unmanaged.passUnretained(value).toOpaque())
             .takeUnretainedValue()
+        AXUIElementSetMessagingTimeout(element, 0.06)
         var role: CFTypeRef?
         guard
             AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &role) == .success,

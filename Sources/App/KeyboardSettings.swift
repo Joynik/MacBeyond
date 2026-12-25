@@ -6,6 +6,8 @@ struct KeyboardSettings: View {
     let language: AppLanguage
     @State private var monitor: AnyObject?
     @State private var recordingGuide = false
+    @State private var draftDelay: Int?
+    @State private var editingDelay = false
     @State private var saveError: String?
 
     var body: some View {
@@ -75,7 +77,10 @@ struct KeyboardSettings: View {
         }
         .formStyle(.grouped)
         .onAppear { switcher.refresh() }
-        .onDisappear { stopRecording() }
+        .onDisappear {
+            stopRecording()
+            commitDelay()
+        }
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)
         ) { _ in stopRecording() }
@@ -115,9 +120,7 @@ struct KeyboardSettings: View {
     }
 
     private func shortcutName(_ code: Int, _ rawFlags: Int, _ label: String?) -> String {
-        let flags = NSEvent.ModifierFlags(rawValue: UInt(clamping: rawFlags))
-        return GuideModifier.allCases.filter { flags.contains($0.flag) }.map(\.symbol).joined()
-            + (label ?? "#\(code)")
+        CommandHotkey(keyCode: code, modifiers: rawFlags, label: label ?? "#\(code)").displayName
     }
 
     @ViewBuilder
@@ -183,24 +186,18 @@ struct KeyboardSettings: View {
         recordingGuide = forGuide
         guard !ShortcutRecorder.isRecording else { return }
         switcher.cancelGuide()
-        monitor = ShortcutRecorder.start { event in
-            let flags = event.modifierFlags.intersection(KeyboardSwitcher.shortcutModifiers)
-            if event.keyCode == 53 && flags.isEmpty {
-                stopRecording()
-            } else if !flags.isEmpty {
-                let label = event.charactersIgnoringModifiers?.uppercased()
-                if forGuide {
-                    saveGuide {
-                        $0.keyCode = Int(event.keyCode)
-                        $0.keyLabel = label
-                        $0.modifiers = Int(flags.rawValue)
-                    }
-                } else {
-                    setShortcut(Int(event.keyCode), modifiers: Int(flags.rawValue), label: label)
+        monitor = ShortcutRecorder.capture(.modified) { shortcut in
+            stopRecording()
+            guard let shortcut else { return }
+            if forGuide {
+                saveGuide {
+                    $0.keyCode = shortcut.keyCode
+                    $0.keyLabel = shortcut.label
+                    $0.modifiers = shortcut.modifiers
                 }
-                stopRecording()
+            } else {
+                setShortcut(shortcut.keyCode, modifiers: shortcut.modifiers, label: shortcut.label)
             }
-            return nil
         }
     }
 
@@ -211,12 +208,12 @@ struct KeyboardSettings: View {
 
     private func save(_ update: (inout KeyboardPreferences) -> Void) {
         saveSection(
-            \.keyboard, default: KeyboardPreferences(), update: update, apply: switcher.configure)
+            \.keyboard, default: KeyboardPreferences(), update: update)
     }
 
     private func saveSection<Value>(
         _ key: WritableKeyPath<Preferences, Value?>, default fallback: Value,
-        update: (inout Value) -> Void, apply: (Value) -> Void
+        update: (inout Value) -> Void
     ) {
         do {
             var value = fallback
@@ -225,7 +222,6 @@ struct KeyboardSettings: View {
                 update(&value)
                 preferences[keyPath: key] = value
             }
-            apply(value)
             saveError = nil
         } catch is HotkeyError {
             saveError = language.text("Shortcut Already in Use")
@@ -261,13 +257,20 @@ extension KeyboardSettings {
             LabeledContent("Hold Duration") {
                 Slider(
                     value: Binding(
-                        get: { Double(switcher.guidePreferences.delay) },
-                        set: { value in saveGuide { $0.holdMilliseconds = Int(value) } }),
-                    in: 200...1500, step: 50
+                        get: { Double(draftDelay ?? switcher.guidePreferences.delay) },
+                        set: { value in
+                            draftDelay = Int(value)
+                            if !editingDelay { commitDelay() }
+                        }),
+                    in: 200...1500, step: 50,
+                    onEditingChanged: { editing in
+                        editingDelay = editing
+                        if !editing { commitDelay() }
+                    }
                 )
                 .accessibilityLabel(Text("Hold Duration"))
                 .frame(maxWidth: 140)
-                Text("\(switcher.guidePreferences.delay) ms")
+                Text("\(draftDelay ?? switcher.guidePreferences.delay) ms")
                     .monospacedDigit()
                     .frame(minWidth: 60, alignment: .trailing)
             }
@@ -285,6 +288,14 @@ extension KeyboardSettings {
                     title: "Accessibility Required for Shortcut Guide", isPositive: false)
                 accessibilityButton
             }
+        }
+    }
+
+    private func commitDelay() {
+        guard let draftDelay else { return }
+        self.draftDelay = nil
+        if draftDelay != switcher.guidePreferences.delay {
+            saveGuide { $0.holdMilliseconds = draftDelay }
         }
     }
 
@@ -325,8 +336,7 @@ extension KeyboardSettings {
 
     private func saveGuide(_ update: (inout ShortcutGuidePreferences) -> Void) {
         saveSection(
-            \.shortcutGuide, default: ShortcutGuidePreferences(), update: update,
-            apply: switcher.configureGuide)
+            \.shortcutGuide, default: ShortcutGuidePreferences(), update: update)
     }
 
 }

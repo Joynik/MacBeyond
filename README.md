@@ -23,6 +23,18 @@ Text paste shortcuts can swap plain and formatted paste. MacBeyond temporarily p
 the clipboard and restores formatting if the clipboard has not changed. Exclude apps that handle
 paste themselves.
 
+In **Hotkeys**, choose **Check Shortcut…** and press a key or combination. MacBeyond shows the
+assigned commands, where they work, and any missing permissions. The check does not save keystrokes.
+
+## Menu bar
+
+- Track checksums by file count and bytes processed. Cancel a calculation at any time. If the
+  clipboard changes, copy the latest result before closing the menu.
+- Stop a batch copy or move after the current item. Completed items stay at the destination. The
+  byte count covers completed files and excludes folder contents.
+- Choose **Keep Awake** for 15, 30, or 60 minutes, or until you turn it off. The menu shows the
+  remaining time and lets you stop early. The display can still sleep.
+
 ## Install
 
 Requires macOS 27 or later on Apple Silicon.

@@ -84,3 +84,23 @@ enum FinderTerminal: String, CaseIterable, Codable {
         }
     }
 }
+
+// Finder copies tags across processes. Never reuse one for a different action.
+struct FinderMenuTags {
+    private var next = 0
+    private var values = [Int: String]()
+    private var previous = [Int: String]()
+
+    mutating func beginMenu() {
+        previous = values
+        values = [:]
+    }
+
+    mutating func add(_ token: String) -> Int {
+        next += 1
+        values[next] = token
+        return next
+    }
+
+    subscript(tag: Int) -> String? { values[tag] ?? previous[tag] }
+}

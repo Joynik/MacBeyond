@@ -8,16 +8,21 @@ final class GreenButton {
     func handle(_ point: CGPoint) -> Bool {
         var hit: AXUIElement?
         let system = AXUIElementCreateSystemWide()
+        AXUIElementSetMessagingTimeout(system, 0.04)
         guard
             AXUIElementCopyElementAtPosition(system, Float(point.x), Float(point.y), &hit)
                 == .success,
-            let hit, let role = attribute(hit, kAXSubroleAttribute) as? String,
+            let hit
+        else { return false }
+        AXUIElementSetMessagingTimeout(hit, 0.04)
+        guard let role = attribute(hit, kAXSubroleAttribute) as? String,
             ["AXFullScreenButton", "AXZoomButton"].contains(role),
             attribute(hit, kAXEnabledAttribute) as? Bool == true,
             let parent = attribute(hit, kAXWindowAttribute),
             CFGetTypeID(parent) == AXUIElementGetTypeID()
         else { return false }
         let window = unsafeDowncast(parent, to: AXUIElement.self)
+        AXUIElementSetMessagingTimeout(window, 0.04)
         guard attribute(window, "AXFullScreen") as? Bool != true,
             writable(window, kAXPositionAttribute), writable(window, kAXSizeAttribute),
             let frame = frame(of: window), let target = visibleFrame(at: point)

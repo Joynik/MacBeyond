@@ -31,7 +31,7 @@ enum WindowQuickActions {
         switch action {
         case .minimizeActive: return apps.filter { $0 == active }
         case .minimizeOthers, .quitOthers:
-            guard let active else { return [] }
+            guard let active, !active.isTerminated, apps.contains(active) else { return [] }
             return apps.filter { $0 != active }
         default: return apps
         }

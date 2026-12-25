@@ -10,7 +10,8 @@ extension FinderItemActions {
                 preferences.shows(format.isPath ? .pathAs : .hashes)
             else { return }
             try await copy(
-                format, urls: request.targets, revision: board.changeCount)
+                format, urls: request.targets,
+                revision: request.clipboardRevision ?? board.changeCount)
         } else if let id = request.applicationID {
             guard preferences.shows(.openWith),
                 options.applications.contains(where: { $0.id == id && $0.enabled }),
@@ -36,9 +37,15 @@ extension FinderItemActions {
     }
 
     func copy(_ format: FileFormat, urls: [URL], revision: Int) async throws {
-        let result = try await Task.detached(priority: .userInitiated) {
-            try FinderFileTransfer.output(format, urls: urls)
-        }.value
+        let result = try await operations.run(
+            format.title, total: urls.count, streaming: true
+        ) { counter in
+            try FinderFileTransfer.output(format, urls: urls, counter: &counter)
+        }
+        if !format.isPath && board.changeCount != revision {
+            operations.offer(result, format: format)
+            return
+        }
         try FinderClipboardItem.copyText(result, ifUnchanged: revision, to: board)
     }
 }

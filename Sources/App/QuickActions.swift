@@ -1,117 +1,5 @@
 import AppKit
-import IOKit.pwr_mgt
 import SwiftUI
-
-enum QuickAction: String, Identifiable {
-    case restartFinder = "Restart Finder…"
-    case restartDock = "Restart Dock…"
-    case activityMonitor = "Open Activity Monitor"
-    case shortcuts = "Show Keyboard Shortcuts"
-    case darkMode = "Dark Mode"
-    case trueTone = "True Tone"
-    case grayscale = "Grayscale Mode"
-    case nightShift = "Night Shift"
-    case lowPower = "Low Power Mode"
-    case awake = "Keep Awake"
-    case corners = "Hot Corners"
-    case functionKeys = "Use F1–F12 as Standard Function Keys"
-    case muteSound = "Mute Sound"
-    case muteMicrophone = "Mute Microphone"
-    case sleepDisplay = "Sleep Display"
-    case cat = "Clean Keyboard (Cat Mode)"
-    case cleanDisplay = "Clean Displays"
-    case emptyTrash = "Empty Trash…"
-    case eject = "Eject External Disks…"
-    case quitAll = "Quit All Apps"
-    case quitOthers = "Quit Other Apps"
-    case clearAll = "Clear All Notifications"
-    case clearVisible = "Clear Visible Notifications"
-    case hideAll = "Hide All Windows"
-    case minimizeAll = "Minimize All Windows"
-    case minimizeOthers = "Minimize Other Apps’ Windows"
-    case restore = "Restore Minimized Windows"
-    case minimizeActive = "Minimize Active App’s Windows"
-
-    var id: String { rawValue }
-
-    var isToggle: Bool {
-        switch self {
-        case .darkMode, .trueTone, .grayscale, .nightShift, .lowPower, .awake, .corners,
-            .functionKeys, .muteSound, .muteMicrophone, .cat, .cleanDisplay:
-            true
-        default: false
-        }
-    }
-
-    func menuTitle(active: Bool) -> String {
-        switch self {
-        case .darkMode: active ? "Switch to Light Mode" : "Switch to Dark Mode"
-        case .muteSound: active ? "Unmute Sound" : rawValue
-        case .muteMicrophone: active ? "Unmute Microphone" : rawValue
-        default: rawValue
-        }
-    }
-
-    func icon(active: Bool = false) -> String {
-        switch self {
-        case .darkMode: active ? "sun.max" : "moon"
-        case .muteSound: active ? "speaker.wave.2" : "speaker.slash"
-        case .muteMicrophone: active ? "mic" : "mic.slash"
-        default: Self.icons[self, default: "bolt"]
-        }
-    }
-
-    private static let icons: [Self: String] = [
-        .restartFinder: "face.smiling",
-        .restartDock: "dock.rectangle",
-        .activityMonitor: "waveform.path.ecg",
-        .shortcuts: "keyboard",
-        .trueTone: "sun.horizon",
-        .grayscale: "circle.lefthalf.filled",
-        .nightShift: "moon.stars",
-        .lowPower: "battery.25percent",
-        .awake: "cup.and.saucer",
-        .corners: "viewfinder",
-        .functionKeys: "function",
-        .sleepDisplay: "display",
-        .cat: "keyboard.badge.ellipsis",
-        .cleanDisplay: "sparkles",
-        .emptyTrash: "trash",
-        .eject: "eject",
-        .quitAll: "power",
-        .quitOthers: "power.circle",
-        .clearAll: "bell.slash",
-        .clearVisible: "bell.badge.slash",
-        .hideAll: "eye.slash",
-        .minimizeAll: "arrow.down.right.and.arrow.up.left",
-        .minimizeOthers: "rectangle.on.rectangle.slash",
-        .restore: "arrow.up.left.and.arrow.down.right",
-        // swiftlint:disable:next trailing_comma
-        .minimizeActive: "minus.rectangle",
-    ]
-
-    private static let windowActions: [Self] =
-        [.hideAll, .minimizeAll, .minimizeOthers, .restore, .minimizeActive]
-
-    static let groups: [(String, [Self])] =
-        [("Keyboard", [.shortcuts, .functionKeys])]
-        + [
-            (
-                "Display and Desktop",
-                [.darkMode, .trueTone, .grayscale, .nightShift, .corners, .sleepDisplay]
-            )
-        ]
-        + [("Power", [.lowPower, .awake]), ("Sound", [.muteSound, .muteMicrophone])]
-        + [("Cleaning", [.cat, .cleanDisplay, .emptyTrash, .eject])]
-        + [
-            (
-                "Applications",
-                [.activityMonitor, .quitAll, .quitOthers, .restartFinder, .restartDock]
-            )
-        ]
-        + [("Windows", windowActions)]
-        + [("Notifications", [.clearAll, .clearVisible])]
-}
 
 @MainActor @Observable
 final class QuickActions {
@@ -130,17 +18,14 @@ final class QuickActions {
     }
     private var systemStates: [QuickAction: Bool] = [:]
     private let cleaning = CleaningMode()
-    private var assertion: IOPMAssertionID = 0
-    private var isExecuting = false
-    private var previousApp: NSRunningApplication?
+    let awake = KeepAwake()
+    private(set) var availability = ActionAvailability()
     private var menuObserver: NSObjectProtocol?
-    private var observer: NSObjectProtocol?
 
     init() {
         let preferences = PreferencesStore.shared.current
         hidden = Set(preferences.hiddenQuickActions ?? [])
         order = (preferences.quickActionOrder ?? QuickActionOrder()).withSeparateWindowGroups()
-        previousApp = NSWorkspace.shared.frontmostApplication
         refreshSystemStates()
         menuObserver = NotificationCenter.default.addObserver(
             forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
@@ -148,52 +33,48 @@ final class QuickActions {
             guard let menu = note.object as? NSMenu, menu.supermenu == nil else { return }
             MainActor.assumeIsolated { self?.refreshSystemStates() }
         }
-        observer = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-        ) { [weak self] notification in
-            guard
-                let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey]
-                    as? NSRunningApplication,
-                app.processIdentifier != ProcessInfo.processInfo.processIdentifier
-            else { return }
-            MainActor.assumeIsolated { self?.previousApp = app }
-        }
+    }
+
+    func refresh(_ preferences: Preferences) {
+        hidden = Set(preferences.hiddenQuickActions ?? [])
+        order = (preferences.quickActionOrder ?? QuickActionOrder()).withSeparateWindowGroups()
     }
 
     func show(_ action: QuickAction, enabled: Bool) throws {
-        var updated = hidden
-        if enabled { updated.remove(action.id) } else { updated.insert(action.id) }
-        try PreferencesStore.shared.update { $0.hiddenQuickActions = updated.sorted() }
-        hidden = updated
+        try PreferencesStore.shared.update { $0.setQuickAction(action.id, enabled: enabled) }
         refreshSystemStates()
     }
 
     func moveGroup(_ source: String, to target: String, after: Bool) throws {
-        let current = groups.map(\.0)
-        let moved = QuickActionOrder.moving(source, relativeTo: target, after: after, in: current)
-        if moved != current { try saveOrder { $0.groups = moved } }
+        try saveOrder { order in
+            let current = QuickActionOrder.ordered(QuickAction.groups.map(\.0), using: order.groups)
+            order.groups = QuickActionOrder.moving(
+                source, relativeTo: target, after: after, in: current)
+        }
     }
 
     func moveCommand(_ source: String, to target: String, after: Bool, in group: String) throws {
-        guard let commands = groups.first(where: { $0.0 == group })?.1 else { return }
-        let current = commands.map(\.id)
-        let moved = QuickActionOrder.moving(source, relativeTo: target, after: after, in: current)
-        if moved != current { try saveOrder { $0.commands[group] = moved } }
+        guard let commands = QuickAction.groups.first(where: { $0.0 == group })?.1 else { return }
+        try saveOrder { order in
+            let current = QuickActionOrder.ordered(
+                commands.map(\.id), using: order.commands[group] ?? [])
+            order.commands[group] = QuickActionOrder.moving(
+                source, relativeTo: target, after: after, in: current)
+        }
     }
 
     private func saveOrder(_ update: (inout QuickActionOrder) -> Void) throws {
-        let next = try PreferencesStore.shared.update { preferences in
+        try PreferencesStore.shared.update { preferences in
             var updated = (preferences.quickActionOrder ?? QuickActionOrder())
                 .withSeparateWindowGroups()
             update(&updated)
             preferences.quickActionOrder = updated
         }
-        order = next.quickActionOrder ?? QuickActionOrder()
     }
 
     func state(_ action: QuickAction) -> Bool? {
         switch action {
-        case .awake: return assertion != 0
+        case .awake: return awake.active
         case .cat, .cleanDisplay: return cleaning.mode == action
         default: return systemStates[action]
         }
@@ -210,24 +91,33 @@ final class QuickActions {
         if updated != systemStates { systemStates = updated }
     }
 
-    func run(_ action: QuickAction, keyboard: KeyboardSwitcher, language: AppLanguage) async {
+    func run(
+        _ action: QuickAction, keyboard: KeyboardSwitcher, language: AppLanguage,
+        minutes: Int? = nil
+    ) async {
         if action == .shortcuts {
             keyboard.openShortcutGuide()
             return
         }
-        guard !isExecuting else { return }
-        isExecuting = true
-        defer {
-            isExecuting = false
-            refreshSystemStates()
-        }
         do {
+            guard availability.begin(action) else { throw QuickActionError.busy }
+            defer {
+                availability.end(action)
+                refreshSystemStates()
+            }
             switch action {
-            case .awake: try toggleAwake()
+            case .awake:
+                if let minutes {
+                    try awake.start(minutes: minutes)
+                } else if awake.active {
+                    try awake.stop()
+                } else {
+                    try awake.start()
+                }
             case .cat, .cleanDisplay: try cleaning.toggle(action, language: language)
             case .quitAll, .quitOthers, .hideAll, .minimizeAll, .minimizeOthers, .restore,
                 .minimizeActive:
-                try WindowQuickActions.run(action, active: previousApp)
+                try WindowQuickActions.run(action, active: ExternalApplication.shared.current)
             default: try await SystemQuickActions.run(action, language: language)
             }
         } catch {
@@ -242,35 +132,6 @@ final class QuickActions {
         }
     }
 
-    private func toggleAwake() throws {
-        if assertion != 0 {
-            guard IOPMAssertionRelease(assertion) == kIOReturnSuccess else {
-                throw QuickActionError.failed
-            }
-            assertion = 0
-        } else {
-            var newAssertion: IOPMAssertionID = 0
-            guard
-                IOPMAssertionCreateWithName(
-                    kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-                    IOPMAssertionLevel(kIOPMAssertionLevelOn), "MacBeyond Keep Awake" as CFString,
-                    &newAssertion
-                ) == kIOReturnSuccess
-            else { throw QuickActionError.failed }
-            assertion = newAssertion
-        }
-    }
-}
-
-enum QuickActionError: Error {
-    case failed, accessibility, unavailable
-    var key: String {
-        switch self {
-        case .failed: "Quick Action Failed"
-        case .accessibility: "Quick Action Requires Accessibility"
-        case .unavailable: "Quick Action Unavailable"
-        }
-    }
 }
 
 struct QuickActionsMenu: View {
@@ -280,11 +141,13 @@ struct QuickActionsMenu: View {
 
     var body: some View {
         ForEach(actions.groups, id: \.0) { _, group in
-            let visible = group.filter { !actions.hidden.contains($0.id) }
+            let visible = group.filter {
+                !actions.hidden.contains($0.id) || ($0 == .awake && actions.awake.active)
+            }
             if !visible.isEmpty {
                 Divider()
                 ForEach(visible) { action in
-                    commandRow(action)
+                    commandRow(action).disabled(actions.availability.busy(action))
                 }
             }
         }
@@ -294,7 +157,9 @@ struct QuickActionsMenu: View {
     private func commandRow(_ action: QuickAction) -> some View {
         let active = actions.state(action) == true
         let title = LocalizedStringKey(action.menuTitle(active: active))
-        if action.isToggle && action.menuTitle(active: true) == action.rawValue {
+        if action == .awake {
+            awakeMenu
+        } else if action.isToggle && action.menuTitle(active: true) == action.rawValue {
             Toggle(isOn: Binding(get: { active }, set: { _ in run(action) })) {
                 Label(title, systemImage: action.icon(active: active)).labelStyle(.titleAndIcon)
             }
@@ -304,6 +169,33 @@ struct QuickActionsMenu: View {
             } label: {
                 Label(title, systemImage: action.icon(active: active)).labelStyle(.titleAndIcon)
             }
+        }
+    }
+
+    private var awakeMenu: some View {
+        let awake = actions.awake
+        return Menu {
+            if awake.active {
+                Button("Stop Keeping Awake", systemImage: "stop.circle") { run(.awake) }
+            } else {
+                Button("Until Turned Off") { run(.awake) }
+            }
+            Divider()
+            ForEach([15, 30, 60], id: \.self) { minutes in
+                Button(String(format: language.text("%d min"), minutes)) {
+                    Task {
+                        await actions.run(
+                            .awake, keyboard: keyboard, language: language, minutes: minutes)
+                    }
+                }
+            }
+        } label: {
+            let suffix =
+                awake.remainingMinutes.map { " · " + String(format: language.text("%d min"), $0) }
+                ?? ""
+            Label(
+                language.text("Keep Awake") + suffix,
+                systemImage: awake.active ? "checkmark.circle" : "cup.and.saucer")
         }
     }
 
