@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.2 — 2026-12-26
+
+### Changed
+
+- Homebrew can now quit and reopen a running MacBeyond when upgrading from 0.3.2 or later.
+
 ## 0.3.1 — 2026-12-26
 
 ### Fixed

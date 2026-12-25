@@ -49,6 +49,8 @@ cask "macbeyond" do
   postflight_steps do
     run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{appdir}}/MacBeyond.app"]
   end
+
+  uninstall quit: "local.macbeyond.app"
 end
 CASK
 ruby -c "$file"
