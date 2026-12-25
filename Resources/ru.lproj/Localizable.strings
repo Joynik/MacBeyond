@@ -20,7 +20,7 @@
 "OK" = "ОК";
 "Integration" = "Интеграция";
 "Open Finder Extension Settings" = "Открыть настройки расширений Finder";
-"finder.rename.help" = "Для автоматического переименования нужен доступ к универсальному доступу. Когда macOS запросит разрешение, разрешите доступ для MacBeyond в Системных настройках.";
+"finder.rename.help" = "В разделе «Конфиденциальность и безопасность» выберите MacBeyond. Для переименования разрешите управление Finder, для глобальных сочетаний — всеми приложениями.";
 "Create Menu" = "Меню «Создать»";
 "Enable Create Menu" = "Показывать меню «Создать»";
 "Presets" = "Варианты создания";
@@ -37,10 +37,10 @@
 "Status" = "Состояние";
 "Enabled" = "Включено";
 "Disabled" = "Выключено";
-"Accessibility" = "Универсальный доступ";
+"Accessibility" = "Обход защиты системы и приложений";
 "Granted" = "Разрешён";
 "Not Granted" = "Запрещён";
-"Request Accessibility Access" = "Запросить универсальный доступ";
+"Request Accessibility Access" = "Открыть «Обход защиты системы и приложений»";
 "Files and Folders" = "Файлы и папки";
 "Search Settings" = "Поиск в настройках";
 "Clear Search" = "Очистить поиск";
@@ -117,7 +117,7 @@
 "Right" = "Правая";
 "Either Side" = "Любая";
 "Hold Duration" = "Время удержания";
-"Accessibility Required for Shortcut Guide" = "Для шпаргалки нужен универсальный доступ";
+"Accessibility Required for Shortcut Guide" = "Для шпаргалки разрешите управление активным приложением.";
 "Keyboard Shortcuts" = "Сочетания клавиш";
 "No Menu Shortcuts Available" = "В меню нет доступных сочетаний";
 "%lld ms" = "%lld мс";
@@ -173,7 +173,7 @@
 "Restore Minimized Windows" = "Развернуть свёрнутые окна";
 "Minimize Active App’s Windows" = "Свернуть окна активного приложения";
 "Quick Action Failed" = "macOS не удалось выполнить действие.";
-"Quick Action Requires Accessibility" = "Разрешите универсальный доступ для MacBeyond в разделе «Доступы».";
+"Quick Action Requires Accessibility" = "Разрешите MacBeyond управлять нужными приложениями в разделе «Обход защиты системы и приложений».";
 "Quick Action Unavailable" = "Это действие сейчас недоступно.";
 "Press Command five times to exit." = "Чтобы выйти, быстро нажмите клавишу ⌘ пять раз.";
 "Permanently delete all items in the Trash?" = "Окончательно удалить все объекты из корзины?";
@@ -189,7 +189,7 @@
 
 "Open Activity Monitor" = "Открыть Мониторинг системы";
 "Hotkeys" = "Горячие клавиши";
-"Hotkeys Require Accessibility" = "Для горячих клавиш нужен универсальный доступ.";
+"Hotkeys Require Accessibility" = "Для глобальных сочетаний разрешите управление Mac и всеми приложениями.";
 "Finder Hotkeys Help" = "Эти сочетания работают в окне Finder. При первом использовании macOS может запросить разрешение на управление Finder.";
 "Remove Shortcut" = "Удалить сочетание";
 "Shortcut Already in Use" = "Это сочетание уже используется.";
@@ -209,7 +209,7 @@
 "Invert Selection" = "Инвертировать выделение";
 "Paste in Finder" = "Вставка в Finder";
 "Paste Text or Images as Files with ⌘V" = "Вставлять текст или изображения как файлы по ⌘V";
-"Requires Accessibility and permission to control Finder." = "Нужны универсальный доступ и разрешение управлять Finder.";
+"Requires Accessibility and permission to control Finder." = "Для сочетаний Finder разрешите управление Mac и всеми приложениями, а также автоматизацию Finder.";
 "Pasted Text" = "Вставленный текст";
 "Pasted Image" = "Вставленное изображение";
 "Cloud Folders" = "Облачные папки";
@@ -297,3 +297,6 @@
 "Stop Keeping Awake" = "Разрешить переход в сон";
 "Until Turned Off" = "До отключения";
 "%d min" = "%d мин";
+"Control Your Entire Mac and All Apps" = "Управление Mac и всеми приложениями";
+"Request Finder Control" = "Запросить управление только Finder";
+"Cannot Open Privacy Settings" = "Не удалось открыть раздел «Конфиденциальность и безопасность»";

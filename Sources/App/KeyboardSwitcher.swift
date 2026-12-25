@@ -80,7 +80,7 @@ final class KeyboardSwitcher {
         fnSwitchesLayouts = value?.intValue == 1
         fnAssigned = value.map { $0.intValue != 0 }
 
-        guideHasAccessibility = AXIsProcessTrusted()
+        guideHasAccessibility = AppControl.allowed()
         if !guideHasAccessibility { guide.cancel() }
         if canListen && (shouldListen || guidePreferences.enabled) {
             start()
@@ -141,11 +141,11 @@ final class KeyboardSwitcher {
             press.cancel()
             return
         }
-        if guidePreferences.enabled && guideHasAccessibility {
+        if guidePreferences.enabled {
             guide.handle(type, event: event, settings: guidePreferences)
         }
         if shouldListen {
-            if guidePreferences.enabled && guideHasAccessibility && guide.consumedLayoutGesture {
+            if guidePreferences.enabled && guide.consumedLayoutGesture {
                 press.cancel()
             } else {
                 handleLayoutSwitch(type, event: event)

@@ -18,7 +18,7 @@ settings:
     SWIFT_INCLUDE_PATHS: "$(inherited) $(BUILD_DIR)/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)"
     CODE_SIGN_STYLE: Manual
     CURRENT_PROJECT_VERSION: 1
-    MARKETING_VERSION: 0.3.0
+    MARKETING_VERSION: 0.3.1
     ENABLE_HARDENED_RUNTIME: YES
 targets:
   MacBeyond:
@@ -60,6 +60,7 @@ targets:
     platform: macOS
     sources:
       - Tests
+      - Sources/App/AppControl.swift
       - Sources/App/TypingActions.swift
       - Sources/App/FinderItemActions.swift
       - Sources/App/ExtraActions.swift

@@ -15,7 +15,7 @@ final class CleaningMode {
             stop()
             return
         }
-        guard AXIsProcessTrusted() else { throw QuickActionError.accessibility }
+        guard AppControl.allowed() else { throw QuickActionError.accessibility }
         if mode != nil { stop() }
         let mask = [CGEventType.keyDown, .keyUp, .flagsChanged].reduce(
             CGEventMask(1) << NSEvent.EventType.systemDefined.rawValue

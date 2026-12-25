@@ -20,7 +20,7 @@
 "OK" = "OK";
 "Integration" = "Інтеграція";
 "Open Finder Extension Settings" = "Відкрити параметри розширень Finder";
-"finder.rename.help" = "Для автоматичного перейменування потрібен дозвіл універсального доступу. Коли macOS попросить дозвіл, надайте його програмі MacBeyond у Системних параметрах.";
+"finder.rename.help" = "У розділі «Приватність і безпека» виберіть MacBeyond. Для перейменування дозвольте керування Finder, для глобальних сполучень клавіш — усіма програмами.";
 "Create Menu" = "Меню «Створити»";
 "Enable Create Menu" = "Показувати меню «Створити»";
 "Presets" = "Варіанти створення";
@@ -37,10 +37,10 @@
 "Status" = "Стан";
 "Enabled" = "Увімкнено";
 "Disabled" = "Вимкнено";
-"Accessibility" = "Універсальний доступ";
+"Accessibility" = "Обхід захисту системи та програм";
 "Granted" = "Дозволено";
 "Not Granted" = "Заборонено";
-"Request Accessibility Access" = "Запросити універсальний доступ";
+"Request Accessibility Access" = "Відкрити «Обхід захисту системи та програм»";
 "Files and Folders" = "Файли та папки";
 "Search Settings" = "Пошук у параметрах";
 "Clear Search" = "Очистити пошук";
@@ -117,7 +117,7 @@
 "Right" = "Права";
 "Either Side" = "Будь-яка";
 "Hold Duration" = "Тривалість утримання";
-"Accessibility Required for Shortcut Guide" = "Для підказки потрібен універсальний доступ";
+"Accessibility Required for Shortcut Guide" = "Для підказки дозвольте керування активною програмою.";
 "Keyboard Shortcuts" = "Сполучення клавіш";
 "No Menu Shortcuts Available" = "У меню немає доступних сполучень клавіш";
 "%lld ms" = "%lld мс";
@@ -173,7 +173,7 @@
 "Restore Minimized Windows" = "Відновити згорнуті вікна";
 "Minimize Active App’s Windows" = "Згорнути вікна активної програми";
 "Quick Action Failed" = "macOS не вдалося виконати дію.";
-"Quick Action Requires Accessibility" = "Надайте MacBeyond універсальний доступ у розділі «Дозволи».";
+"Quick Action Requires Accessibility" = "Дозвольте MacBeyond керувати потрібними програмами в розділі «Обхід захисту системи та програм».";
 "Quick Action Unavailable" = "Ця дія зараз недоступна.";
 "Press Command five times to exit." = "Щоб вийти, швидко натисніть клавішу ⌘ п’ять разів.";
 "Permanently delete all items in the Trash?" = "Остаточно видалити всі об’єкти зі Смітника?";
@@ -189,7 +189,7 @@
 
 "Open Activity Monitor" = "Відкрити Моніторинг системи";
 "Hotkeys" = "Гарячі клавіші";
-"Hotkeys Require Accessibility" = "Для гарячих клавіш потрібен універсальний доступ.";
+"Hotkeys Require Accessibility" = "Для глобальних сполучень клавіш дозвольте керування компʼютером Mac і всіма програмами.";
 "Finder Hotkeys Help" = "Ці сполучення працюють у вікні Finder. Під час першого використання macOS може запитати дозвіл на керування Finder.";
 "Remove Shortcut" = "Видалити сполучення";
 "Shortcut Already in Use" = "Це сполучення вже використовується.";
@@ -209,7 +209,7 @@
 "Invert Selection" = "Інвертувати виділення";
 "Paste in Finder" = "Вставлення у Finder";
 "Paste Text or Images as Files with ⌘V" = "Вставляти текст або зображення як файли за допомогою ⌘V";
-"Requires Accessibility and permission to control Finder." = "Потрібні універсальний доступ і дозвіл керувати Finder.";
+"Requires Accessibility and permission to control Finder." = "Для сполучень клавіш Finder дозвольте керування компʼютером Mac і всіма програмами, а також автоматизацію Finder.";
 "Pasted Text" = "Вставлений текст";
 "Pasted Image" = "Вставлене зображення";
 "Cloud Folders" = "Хмарні папки";
@@ -297,3 +297,6 @@
 "Stop Keeping Awake" = "Дозволити перехід у режим сну";
 "Until Turned Off" = "До вимкнення";
 "%d min" = "%d хв";
+"Control Your Entire Mac and All Apps" = "Керування компʼютером Mac і всіма програмами";
+"Request Finder Control" = "Запросити керування лише Finder";
+"Cannot Open Privacy Settings" = "Не вдалося відкрити розділ «Приватність і безпека»";

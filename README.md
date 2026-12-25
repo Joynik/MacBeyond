@@ -16,7 +16,9 @@ Use Finder settings to choose **Open In** applications, favorite folders, path f
 checksums. **Copy Hash** groups SHA-256 and the other enabled algorithms. **Tools** toggles hidden
 files. Reopen MacBeyond to restore the menu item and open settings. Enable Return to open selections
 and optionally record a rename key. File operations, shortcuts, and hidden file toggling may require
-Accessibility access.
+permission to control other apps. Open **Privacy & Security → System & App Protection Override** and
+select **MacBeyond**. On macOS 27.3 or later, you can allow Finder alone for automatic renaming.
+Global shortcuts require control of the entire Mac and all apps.
 
 In Keyboard settings, choose a layout per app or remember the last layout used during this session.
 Text paste shortcuts can swap plain and formatted paste. MacBeyond temporarily places plain text on

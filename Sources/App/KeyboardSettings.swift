@@ -286,7 +286,7 @@ extension KeyboardSettings {
             if switcher.guidePreferences.enabled && !switcher.guideHasAccessibility {
                 SettingsStatus(
                     title: "Accessibility Required for Shortcut Guide", isPositive: false)
-                accessibilityButton
+                AppControlButton()
             }
         }
     }
@@ -339,17 +339,4 @@ extension KeyboardSettings {
             \.shortcutGuide, default: ShortcutGuidePreferences(), update: update)
     }
 
-}
-
-extension KeyboardSettings {
-    private var accessibilityButton: some View {
-        Button("Request Accessibility Access") {
-            let options =
-                [
-                    kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
-                ] as CFDictionary
-            _ = AXIsProcessTrustedWithOptions(options)
-            switcher.refresh()
-        }
-    }
 }

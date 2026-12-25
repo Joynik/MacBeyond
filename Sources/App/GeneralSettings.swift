@@ -7,7 +7,7 @@ struct GeneralSettings: View {
     private var language: AppLanguage { preferences.language ?? .system }
     private var maximize: Bool { preferences.maximizeGreenButton ?? false }
     private var protect: Bool { preferences.protectQuit ?? false }
-    @State private var trusted = AXIsProcessTrusted()
+    @State private var trusted = AppControl.allowed()
     @State private var loginStatus = SMAppService.mainApp.status
     @State private var error: String?
 
@@ -47,10 +47,7 @@ struct GeneralSettings: View {
                 Text("Press ⌘Q twice within one second in the same app.")
                     .font(.caption).foregroundStyle(.secondary)
                 if (maximize || protect) && !trusted {
-                    Button("Request Accessibility Access") {
-                        let key = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        trusted = AXIsProcessTrustedWithOptions([key: true] as CFDictionary)
-                    }
+                    AppControlButton()
                 }
             }
             Section("Language") {
@@ -82,7 +79,7 @@ struct GeneralSettings: View {
         .onReceive(
             NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
         ) { _ in
-            trusted = AXIsProcessTrusted()
+            trusted = AppControl.allowed()
         }
         .onAppear { loginStatus = SMAppService.mainApp.status }
     }

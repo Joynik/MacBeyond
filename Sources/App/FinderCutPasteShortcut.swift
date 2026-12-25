@@ -27,7 +27,13 @@ final class FinderCutPasteShortcut {
     }
 
     func start() {
-        guard tap == nil, AXIsProcessTrusted() else { return }
+        guard AppControl.allowed() else {
+            if let tap { CFMachPortInvalidate(tap) }
+            tap = nil
+            consumeRelease = false
+            return
+        }
+        guard tap == nil else { return }
         let mask: CGEventMask =
             (1 << CGEventType.keyDown.rawValue)
             | (1 << CGEventType.leftMouseDown.rawValue) | (1 << CGEventType.leftMouseUp.rawValue)

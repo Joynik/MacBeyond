@@ -86,6 +86,7 @@ final class FolderAccess {
 struct PermissionSettings: View {
     let folderAccess: FolderAccess
     @State private var extensionEnabled = false
+    @State private var finderEnabled = false
     @State private var accessibilityEnabled = false
     @State private var externalVolumes: [URL] = []
 
@@ -104,21 +105,23 @@ struct PermissionSettings: View {
                 }
             }
             Section("Accessibility") {
-                LabeledContent("Status") {
+                LabeledContent("Control Your Entire Mac and All Apps") {
                     SettingsStatus(
                         title: accessibilityEnabled ? "Granted" : "Not Granted",
-                        isPositive: accessibilityEnabled
-                    )
+                        isPositive: accessibilityEnabled)
+                }
+                LabeledContent("Finder") {
+                    SettingsStatus(
+                        title: finderEnabled ? "Granted" : "Not Granted",
+                        isPositive: finderEnabled)
                 }
                 if !accessibilityEnabled {
-                    Text("finder.rename.help")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Button("Request Accessibility Access", systemImage: "hand.raised") {
-                        let options = [
-                            kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true
-                        ]
-                        _ = AXIsProcessTrustedWithOptions(options as CFDictionary)
+                    Text("finder.rename.help").font(.caption).foregroundStyle(.secondary)
+                }
+                AppControlButton()
+                if #available(macOS 27.3, *), !finderEnabled {
+                    Button("Request Finder Control") {
+                        AppControl.openSettings(for: "com.apple.finder")
                     }
                 }
             }
@@ -237,8 +240,28 @@ struct PermissionSettings: View {
 
     private func refresh() {
         extensionEnabled = FIFinderSyncController.isExtensionEnabled
-        accessibilityEnabled = AXIsProcessTrusted()
+        accessibilityEnabled = AppControl.allowed()
+        finderEnabled = AppControl.finder
         externalVolumes = FolderAccess.externalVolumes()
         folderAccess.refreshClouds()
+    }
+}
+
+struct AppControlButton: View {
+    var body: some View {
+        Button("Request Accessibility Access", systemImage: "arrow.up.right.square") {
+            AppControl.openSettings()
+        }
+    }
+}
+
+extension AppControl {
+    @MainActor
+    static func openSettings(for bundleID: String? = nil) {
+        if !allowed(for: bundleID) { _ = allowed(for: bundleID, prompt: true) }
+        guard let url = URL(string: settings), NSWorkspace.shared.open(url) else {
+            ErrorPresenter.show(CocoaError(.fileNoSuchFile), title: "Cannot Open Privacy Settings")
+            return
+        }
     }
 }

@@ -75,10 +75,7 @@ struct CommandHotkeySettings: View {
                 Section {
                     Text("Hotkeys Require Accessibility")
                         .foregroundStyle(.secondary)
-                    Button("Request Accessibility Access") {
-                        _ = AXIsProcessTrustedWithOptions(
-                            ["AXTrustedCheckOptionPrompt": true] as CFDictionary)
-                    }
+                    AppControlButton()
                 }
             }
             ShortcutDiagnosticsView(keyboard: keyboard, language: language)

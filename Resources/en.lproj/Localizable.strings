@@ -20,7 +20,7 @@
 "OK" = "OK";
 "Integration" = "Integration";
 "Open Finder Extension Settings" = "Open Finder Extension Settings";
-"finder.rename.help" = "Automatic renaming uses Accessibility permission. When macOS asks, allow MacBeyond in System Settings.";
+"finder.rename.help" = "Select MacBeyond in Privacy & Security. Allow control of Finder for automatic renaming or all apps for global shortcuts.";
 "Create Menu" = "Create Menu";
 "Enable Create Menu" = "Enable Create Menu";
 "Presets" = "Presets";
@@ -37,10 +37,10 @@
 "Status" = "Status";
 "Enabled" = "Enabled";
 "Disabled" = "Disabled";
-"Accessibility" = "Accessibility";
+"Accessibility" = "System & App Protection Override";
 "Granted" = "Granted";
 "Not Granted" = "Not Granted";
-"Request Accessibility Access" = "Request Accessibility Access";
+"Request Accessibility Access" = "Open System & App Protection Override";
 "Files and Folders" = "Files and Folders";
 "Search Settings" = "Search Settings";
 "Clear Search" = "Clear Search";
@@ -117,7 +117,7 @@
 "Right" = "Right";
 "Either Side" = "Either Side";
 "Hold Duration" = "Hold Duration";
-"Accessibility Required for Shortcut Guide" = "Accessibility Required for Shortcut Guide";
+"Accessibility Required for Shortcut Guide" = "The shortcut guide needs permission to control the active app.";
 "Keyboard Shortcuts" = "Keyboard Shortcuts";
 "No Menu Shortcuts Available" = "No Menu Shortcuts Available";
 "%lld ms" = "%lld ms";
@@ -173,7 +173,7 @@
 "Restore Minimized Windows" = "Restore Minimized Windows";
 "Minimize Active App’s Windows" = "Minimize Active App’s Windows";
 "Quick Action Failed" = "Quick Action Failed";
-"Quick Action Requires Accessibility" = "Quick Action Requires Accessibility";
+"Quick Action Requires Accessibility" = "Allow MacBeyond to control the required apps in System & App Protection Override.";
 "Quick Action Unavailable" = "Quick Action Unavailable";
 "Press Command five times to exit." = "Press Command five times to exit.";
 "Permanently delete all items in the Trash?" = "Permanently delete all items in the Trash?";
@@ -189,7 +189,7 @@
 
 "Open Activity Monitor" = "Open Activity Monitor";
 "Hotkeys" = "Hotkeys";
-"Hotkeys Require Accessibility" = "Hotkeys Require Accessibility";
+"Hotkeys Require Accessibility" = "Global shortcuts require control of your Mac and all apps.";
 "Finder Hotkeys Help" = "These shortcuts work in Finder windows. macOS may ask for permission to control Finder on first use.";
 "Remove Shortcut" = "Remove Shortcut";
 "Shortcut Already in Use" = "Shortcut Already in Use";
@@ -209,7 +209,7 @@
 "Invert Selection" = "Invert Selection";
 "Paste in Finder" = "Paste in Finder";
 "Paste Text or Images as Files with ⌘V" = "Paste Text or Images as Files with ⌘V";
-"Requires Accessibility and permission to control Finder." = "Requires Accessibility and permission to control Finder.";
+"Requires Accessibility and permission to control Finder." = "Finder shortcuts require global keyboard control and permission to automate Finder.";
 "Pasted Text" = "Pasted Text";
 "Pasted Image" = "Pasted Image";
 "Cloud Folders" = "Cloud Folders";
@@ -297,3 +297,6 @@
 "Stop Keeping Awake" = "Stop Keeping Awake";
 "Until Turned Off" = "Until Turned Off";
 "%d min" = "%d min";
+"Control Your Entire Mac and All Apps" = "Control Your Entire Mac and All Apps";
+"Request Finder Control" = "Request Control of Finder Only";
+"Cannot Open Privacy Settings" = "Could not open Privacy & Security";

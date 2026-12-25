@@ -290,7 +290,7 @@ extension FinderActions {
     private func selectForRename(_ item: URL, in folder: URL) {
         let workspace = NSWorkspace.shared
         guard workspace.selectFile(item.path, inFileViewerRootedAtPath: folder.path),
-            AXIsProcessTrusted(), let finder = workspace.frontmostApplication,
+            AppControl.finder, let finder = workspace.frontmostApplication,
             finder.bundleIdentifier == "com.apple.finder"
         else { return }
         for isDown in [true, false] {

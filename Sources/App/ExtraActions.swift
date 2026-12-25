@@ -20,7 +20,7 @@ extension FinderItemActions {
             _ = try await NSWorkspace.shared.open(
                 request.targets, withApplicationAt: app, configuration: .init())
         } else if request.toggleHidden == true && preferences.shows(.tools) {
-            guard AXIsProcessTrusted(), let finder = NSWorkspace.shared.frontmostApplication,
+            guard AppControl.finder, let finder = NSWorkspace.shared.frontmostApplication,
                 finder.bundleIdentifier == "com.apple.finder"
             else { throw CocoaError(.featureUnsupported) }
             for down in [true, false] {

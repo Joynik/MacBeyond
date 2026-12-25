@@ -17,7 +17,7 @@ enum WindowQuickActions {
         case .hideAll:
             for app in apps { app.hide() }
         case .minimizeAll, .minimizeOthers, .restore, .minimizeActive:
-            guard AXIsProcessTrusted() else { throw QuickActionError.accessibility }
+            guard AppControl.allowed() else { throw QuickActionError.accessibility }
             let targets = selectedApps(apps, action: action, active: active)
             let results = targets.map { minimizeWindows(of: $0, minimized: action != .restore) }
             if results.contains(false) { throw QuickActionError.failed }

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.3.1 — 2026-12-26
+
+### Fixed
+
+- Open System & App Protection Override directly from permission buttons. Show Finder and global
+  control separately on macOS 27.3 and later. Request Finder access without requiring global
+  control.
+
 ## 0.3.0 — 2026-12-25
 
 ### Added

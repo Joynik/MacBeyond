@@ -4,7 +4,9 @@ import ApplicationServices
 @MainActor
 enum NotificationQuickActions {
     static func clear(all: Bool) async throws {
-        guard AXIsProcessTrusted() else { throw QuickActionError.accessibility }
+        guard AppControl.allowed(for: "com.apple.notificationcenterui") else {
+            throw QuickActionError.accessibility
+        }
         guard let center = application("com.apple.notificationcenterui") else {
             throw QuickActionError.unavailable
         }

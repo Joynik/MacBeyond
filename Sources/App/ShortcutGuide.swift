@@ -57,12 +57,11 @@ final class ShortcutGuide {
 
     func openFromMenu() {
         cancel()
-        guard AXIsProcessTrusted() else {
-            let option = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-            _ = AXIsProcessTrustedWithOptions([option: true] as CFDictionary)
+        guard let app = ExternalApplication.shared.current else { return }
+        guard AppControl.allowed(for: app.bundleIdentifier) else {
+            AppControl.openSettings(for: app.bundleIdentifier)
             return
         }
-        guard let app = ExternalApplication.shared.current else { return }
         isPinned = true
         observeDismissal(targetPID: app.processIdentifier)
         displayTask = Task { [weak self] in
@@ -95,7 +94,8 @@ final class ShortcutGuide {
             do {
                 try await Task.sleep(for: .milliseconds(settings.delay))
             } catch { return }
-            guard AXIsProcessTrusted(), let app = NSWorkspace.shared.frontmostApplication
+            guard let app = NSWorkspace.shared.frontmostApplication,
+                AppControl.allowed(for: app.bundleIdentifier)
             else { return }
             await self?.load(app, dismissal: settings.dismissalMode)
         }
